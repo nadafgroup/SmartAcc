@@ -147,6 +147,10 @@ async function startServer() {
 
 startServer();
 
+process.on('unhandledRejection', (err) => {
+    console.error('Unhandled Rejection:', err);
+});
+
 // Graceful shutdown
 process.on('SIGINT', () => {
     console.log('\n👋 Shutting down server...');

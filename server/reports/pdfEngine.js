@@ -19,12 +19,19 @@ function findBrowserExecutable() {
     for (const p of BROWSER_CANDIDATES) {
         if (fs.existsSync(p)) return p;
     }
-    throw new Error('No Chromium/Chrome/Edge executable found for PDF generation. Install Chrome/Edge or set PUPPETEER_EXECUTABLE_PATH.');
+    return null;
+}
+
+function hasBrowserExecutable() {
+    return Boolean(findBrowserExecutable());
 }
 
 async function getBrowser() {
     if (!browserPromise) {
         const executablePath = findBrowserExecutable();
+        if (!executablePath) {
+            throw new Error('No Chromium/Chrome/Edge executable found.');
+        }
         browserPromise = puppeteer.launch({
             executablePath,
             headless: true,
@@ -196,6 +203,7 @@ async function sendPdf(res, html, filename, { landscape = false, format = 'A4' }
 
 module.exports = {
     getCompanyHeader,
+    hasBrowserExecutable,
     esc,
     fmtAmt,
     fmtDate,
