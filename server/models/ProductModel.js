@@ -1,178 +1,145 @@
-const sql = require('mssql');
-const { getPool } = require('../config/database');
+const { getPool, toBool } = require('../config/database');
 
 class ProductModel {
-    // Get all products
     static async getAll() {
-        const pool = await getPool();
-        const result = await pool.request()
-            .query(`
-                SELECT 
-                    ProductID,
-                    ProductCode,
-                    ProductName,
-                    Category,
-                    Price,
-                    StockQuantity,
-                    IsActive,
-                    Remarks,
-                    CreatedAt,
-                    UpdatedAt
-                FROM Products
-                ORDER BY ProductCode
-            `);
-        return result.recordset;
+        const result = await getPool().query(`
+            SELECT
+                "ProductID",
+                "ProductCode",
+                "ProductName",
+                "Category",
+                "Price",
+                "StockQuantity",
+                "IsActive",
+                "Remarks",
+                "CreatedAt",
+                "UpdatedAt"
+            FROM "Products"
+            ORDER BY "ProductCode"
+        `);
+        return result.rows;
     }
 
-    // Get product by ID
     static async getById(id) {
-        const pool = await getPool();
-        const result = await pool.request()
-            .input('ProductID', sql.Int, id)
-            .query(`
-                SELECT 
-                    ProductID,
-                    ProductCode,
-                    ProductName,
-                    Category,
-                    Price,
-                    StockQuantity,
-                    IsActive,
-                    Remarks,
-                    CreatedAt,
-                    UpdatedAt
-                FROM Products
-                WHERE ProductID = @ProductID
-            `);
-        return result.recordset[0];
+        const result = await getPool().query(`
+            SELECT
+                "ProductID",
+                "ProductCode",
+                "ProductName",
+                "Category",
+                "Price",
+                "StockQuantity",
+                "IsActive",
+                "Remarks",
+                "CreatedAt",
+                "UpdatedAt"
+            FROM "Products"
+            WHERE "ProductID" = $1
+        `, [id]);
+        return result.rows[0];
     }
 
-    // Create new product
     static async create(data) {
-        const pool = await getPool();
-        const result = await pool.request()
-            .input('ProductCode', sql.NVarChar(50), data.ProductCode)
-            .input('ProductName', sql.NVarChar(200), data.ProductName)
-            .input('Category', sql.NVarChar(50), data.Category)
-            .input('Price', sql.Decimal(18, 2), data.Price || 0)
-            .input('StockQuantity', sql.Int, data.StockQuantity || 0)
-            .input('IsActive', sql.Bit, data.IsActive !== undefined ? data.IsActive : 1)
-            .input('Remarks', sql.NVarChar(500), data.Remarks || null)
-            .query(`
-                INSERT INTO Products (
-                    ProductCode,
-                    ProductName,
-                    Category,
-                    Price,
-                    StockQuantity,
-                    IsActive,
-                    Remarks,
-                    CreatedAt,
-                    UpdatedAt
-                )
-                OUTPUT INSERTED.*
-                VALUES (
-                    @ProductCode,
-                    @ProductName,
-                    @Category,
-                    @Price,
-                    @StockQuantity,
-                    @IsActive,
-                    @Remarks,
-                    GETDATE(),
-                    GETDATE()
-                )
-            `);
-        return result.recordset[0];
+        const result = await getPool().query(`
+            INSERT INTO "Products" (
+                "ProductCode",
+                "ProductName",
+                "Category",
+                "Price",
+                "StockQuantity",
+                "IsActive",
+                "Remarks",
+                "CreatedAt",
+                "UpdatedAt"
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+            RETURNING *
+        `, [
+            data.ProductCode,
+            data.ProductName,
+            data.Category,
+            data.Price || 0,
+            data.StockQuantity || 0,
+            toBool(data.IsActive, true),
+            data.Remarks || null
+        ]);
+        return result.rows[0];
     }
 
-    // Update product
     static async update(id, data) {
-        const pool = await getPool();
-        const result = await pool.request()
-            .input('ProductID', sql.Int, id)
-            .input('ProductCode', sql.NVarChar(50), data.ProductCode)
-            .input('ProductName', sql.NVarChar(200), data.ProductName)
-            .input('Category', sql.NVarChar(50), data.Category)
-            .input('Price', sql.Decimal(18, 2), data.Price)
-            .input('StockQuantity', sql.Int, data.StockQuantity)
-            .input('IsActive', sql.Bit, data.IsActive)
-            .input('Remarks', sql.NVarChar(500), data.Remarks || null)
-            .query(`
-                UPDATE Products
-                SET 
-                    ProductCode = @ProductCode,
-                    ProductName = @ProductName,
-                    Category = @Category,
-                    Price = @Price,
-                    StockQuantity = @StockQuantity,
-                    IsActive = @IsActive,
-                    Remarks = @Remarks,
-                    UpdatedAt = GETDATE()
-                OUTPUT INSERTED.*
-                WHERE ProductID = @ProductID
-            `);
-        return result.recordset[0];
+        const result = await getPool().query(`
+            UPDATE "Products"
+            SET
+                "ProductCode" = $2,
+                "ProductName" = $3,
+                "Category" = $4,
+                "Price" = $5,
+                "StockQuantity" = $6,
+                "IsActive" = $7,
+                "Remarks" = $8,
+                "UpdatedAt" = NOW()
+            WHERE "ProductID" = $1
+            RETURNING *
+        `, [
+            id,
+            data.ProductCode,
+            data.ProductName,
+            data.Category,
+            data.Price,
+            data.StockQuantity,
+            toBool(data.IsActive, true),
+            data.Remarks || null
+        ]);
+        return result.rows[0];
     }
 
-    // Update product status (confirm)
     static async updateStatus(id, isActive) {
-        const pool = await getPool();
-        const result = await pool.request()
-            .input('ProductID', sql.Int, id)
-            .input('IsActive', sql.Bit, isActive)
-            .query(`
-                UPDATE Products
-                SET 
-                    IsActive = @IsActive,
-                    UpdatedAt = GETDATE()
-                OUTPUT INSERTED.*
-                WHERE ProductID = @ProductID
-            `);
-        return result.recordset[0];
+        const result = await getPool().query(`
+            UPDATE "Products"
+            SET
+                "IsActive" = $2,
+                "UpdatedAt" = NOW()
+            WHERE "ProductID" = $1
+            RETURNING *
+        `, [id, toBool(isActive, false)]);
+        return result.rows[0];
     }
 
-    // Delete product
     static async delete(id) {
-        const pool = await getPool();
-        await pool.request()
-            .input('ProductID', sql.Int, id)
-            .query(`
-                DELETE FROM Products
-                WHERE ProductID = @ProductID
-            `);
+        await getPool().query(`
+            DELETE FROM "Products"
+            WHERE "ProductID" = $1
+        `, [id]);
         return { success: true };
     }
 
-    // Confirm product
     static async confirm(id) {
-        const pool = await getPool();
-        const columnCheck = await pool.request().query(`
-            SELECT COUNT(*) as hasColumn FROM sys.columns 
-            WHERE Name = 'IsConfirmed' AND Object_ID = Object_ID('Products')
+        const pool = getPool();
+        const columnCheck = await pool.query(`
+            SELECT COUNT(*) AS "hasColumn"
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'Products'
+              AND column_name = 'IsConfirmed'
         `);
 
-        if (columnCheck.recordset[0].hasColumn > 0) {
-            const result = await pool.request()
-                .input('ProductID', sql.Int, id)
-                .query(`
-                    UPDATE Products
-                    SET IsConfirmed = 1, UpdatedAt = GETDATE()
-                    OUTPUT INSERTED.*
-                    WHERE ProductID = @ProductID
-                `);
-            return result.recordset[0];
+        if (columnCheck.rows[0].hasColumn > 0) {
+            const result = await pool.query(`
+                UPDATE "Products"
+                SET "IsConfirmed" = TRUE, "UpdatedAt" = NOW()
+                WHERE "ProductID" = $1
+                RETURNING *
+            `, [id]);
+            return result.rows[0];
         }
 
-        const result = await pool.request()
-            .input('ProductID', sql.Int, id)
-            .query(`
-                UPDATE Products
-                SET UpdatedAt = GETDATE()
-                OUTPUT INSERTED.*
-                WHERE ProductID = @ProductID
-            `);
-        return result.recordset[0];
+        const result = await pool.query(`
+            UPDATE "Products"
+            SET "UpdatedAt" = NOW()
+            WHERE "ProductID" = $1
+            RETURNING *
+        `, [id]);
+        return result.rows[0];
     }
 }
 

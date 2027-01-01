@@ -1,0 +1,2 @@
+Msg 111, Level 15, State 1, Server HP\HP2008R2, Line 1
+'CREATE TRIGGER' must be the first statement in a query batch.

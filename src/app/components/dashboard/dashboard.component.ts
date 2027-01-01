@@ -1,54 +1,47 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterModule } from '@angular/router';
+import { ReportService } from '../../services/report.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterModule],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss']
 })
 export class DashboardComponent implements OnInit {
-  stats = [
-    { 
-      title: 'Total Accounts', 
-      value: '1,284', 
-      icon: 'bi-people-fill', 
-      color: 'primary',
-      change: '+12.5%'
-    },
-    { 
-      title: 'Total Groups', 
-      value: '156', 
-      icon: 'bi-folder2-open', 
-      color: 'success',
-      change: '+8.2%'
-    },
-    { 
-      title: 'Transactions', 
-      value: '43,892', 
-      icon: 'bi-receipt', 
-      color: 'warning',
-      change: '+23.1%'
-    },
-    { 
-      title: 'Revenue', 
-      value: '₹12,45,890', 
-      icon: 'bi-currency-rupee', 
-      color: 'danger',
-      change: '+18.7%'
-    }
+  loading = true;
+  stats: any[] = [
+    { title: 'Active Accounts', value: '0', icon: 'bi-people-fill', color: 'primary', change: 'Ledgers' },
+    { title: 'Account Groups', value: '0', icon: 'bi-folder2-open', color: 'success', change: 'Hierarchy' },
+    { title: 'Total Vouchers', value: '0', icon: 'bi-journal-text', color: 'warning', change: 'Double-entry' },
+    { title: 'Stock Valuation', value: '₹0.00', icon: 'bi-boxes', color: 'danger', change: 'Inventory' }
   ];
+  recentVouchers: any[] = [];
 
-  recentTransactions = [
-    { id: 1, date: '2026-08-14', description: 'Purchase from Vendor A', amount: 25000, type: 'debit' },
-    { id: 2, date: '2026-08-14', description: 'Sales Invoice #INV-001', amount: 45000, type: 'credit' },
-    { id: 3, date: '2026-08-13', description: 'Salary Payment', amount: 35000, type: 'debit' },
-    { id: 4, date: '2026-08-13', description: 'Bank Interest Received', amount: 1200, type: 'credit' },
-    { id: 5, date: '2026-08-12', description: 'Purchase Return', amount: 5000, type: 'credit' }
-  ];
+  constructor(private reportService: ReportService) {}
 
-  constructor() {}
+  ngOnInit(): void {
+    this.loadStats();
+  }
 
-  ngOnInit(): void {}
+  loadStats(): void {
+    this.loading = true;
+    this.reportService.getDashboardStats().subscribe({
+      next: (res) => {
+        const d = res.data || {};
+        this.stats = [
+          { title: 'Active Accounts', value: String(d.totalAccounts ?? 0), icon: 'bi-people-fill', color: 'primary', change: `${d.totalFirms ?? 0} Firm(s)` },
+          { title: 'Account Groups', value: String(d.totalGroups ?? 0), icon: 'bi-folder2-open', color: 'success', change: `${d.totalProducts ?? 0} Products` },
+          { title: 'Posted Vouchers', value: String(d.totalVouchers ?? 0), icon: 'bi-journal-text', color: 'warning', change: `Vol: ₹${Number(d.voucherVolume || 0).toLocaleString('en-IN')}` },
+          { title: 'Stock Valuation', value: `₹${Number(d.stockValue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`, icon: 'bi-boxes', color: 'danger', change: `Purchases: ${d.totalPurchases ?? 0}` }
+        ];
+        this.recentVouchers = d.recentVouchers || [];
+        this.loading = false;
+      },
+      error: () => { this.loading = false; }
+    });
+  }
 }

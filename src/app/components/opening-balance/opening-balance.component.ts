@@ -1,19 +1,62 @@
-import { Component, OnInit } from '@angular/core';
+import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
+import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { HttpClientModule } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { OpeningBalanceService, OpeningBalanceRecord } from '../../services/opening-balance.service';
 import { AccountInfoService, AccountInfo } from '../../services/account-info.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-opening-balance',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, HttpClientModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, DssGridComponent, DssToolbarComponent],
   templateUrl: './opening-balance.component.html',
   styleUrls: ['./opening-balance.component.scss']
 })
 export class OpeningBalanceComponent implements OnInit {
+  gridColumns: DssGridColumn[] = [
+      {
+          "key": "AccountCode",
+          "label": "Account Code",
+          "width": "130px"
+      },
+      {
+          "key": "AccountName",
+          "label": "Account Name",
+          "width": "210px"
+      },
+      {
+          "key": "GroupName",
+          "label": "Group",
+          "width": "160px"
+      },
+      {
+          "key": "FinancialYear",
+          "label": "Fin. Year",
+          "width": "115px"
+      },
+      {
+          "key": "OpeningBalance",
+          "label": "Amount",
+          "type": "currency",
+          "width": "135px"
+      },
+      {
+          "key": "BalanceType",
+          "label": "Type",
+          "type": "balanceType",
+          "width": "80px"
+      },
+      {
+          "key": "IsPosted",
+          "label": "Status",
+          "type": "status",
+          "width": "95px"
+      }
+  ];
+
   records: OpeningBalanceRecord[] = [];
   filteredRecords: OpeningBalanceRecord[] = [];
   accounts: AccountInfo[] = [];
@@ -404,5 +447,22 @@ export class OpeningBalanceComponent implements OnInit {
   get pendingCount(): number {
     return this.records.filter(r => !r.IsPosted).length;
   }
-}
 
+  closeEditForm(): void {
+    this.showForm = false;
+    this.isEditMode = false;
+    this.selectedRowId = null;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+  }
+
+  startNewRecord(): void {
+    this.selectedRowId = null;
+    this.isEditMode = false;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+    this.showForm = true;
+  }
+}

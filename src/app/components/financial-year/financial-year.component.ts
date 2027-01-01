@@ -1,4 +1,6 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
+import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { Component, OnInit, inject, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
@@ -7,13 +9,56 @@ import { FinancialYearService, FinancialYear } from '../../services/financial-ye
 import { FirmService } from '../../services/firm.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-financial-year',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, DssGridComponent, DssToolbarComponent],
   templateUrl: './financial-year.component.html',
   styleUrls: ['./financial-year.component.scss']
 })
 export class FinancialYearComponent implements OnInit {
+  gridColumns: DssGridColumn[] = [
+      {
+          "key": "YearCode",
+          "label": "Year Code",
+          "width": "120px"
+      },
+      {
+          "key": "YearName",
+          "label": "Year Name",
+          "width": "140px"
+      },
+      {
+          "key": "FirmName",
+          "label": "Firm",
+          "width": "190px"
+      },
+      {
+          "key": "StartDate",
+          "label": "Start Date",
+          "type": "date",
+          "width": "120px"
+      },
+      {
+          "key": "EndDate",
+          "label": "End Date",
+          "type": "date",
+          "width": "120px"
+      },
+      {
+          "key": "IsCurrent",
+          "label": "Current",
+          "type": "bool",
+          "width": "90px"
+      },
+      {
+          "key": "IsActive",
+          "label": "Status",
+          "type": "status",
+          "width": "90px"
+      }
+  ];
+
   financialYears: FinancialYear[] = [];
   filteredFinancialYears: FinancialYear[] = [];
   firms: any[] = [];
@@ -425,5 +470,23 @@ export class FinancialYearComponent implements OnInit {
     this.selectedRowId = null;
     this.isFormFilled = false;
     this.router.navigate(['/dashboard']);
+  }
+
+  closeEditForm(): void {
+    this.showForm = false;
+    this.isEditMode = false;
+    this.selectedRowId = null;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+  }
+
+  startNewRecord(): void {
+    this.selectedRowId = null;
+    this.isEditMode = false;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+    this.showForm = true;
   }
 }

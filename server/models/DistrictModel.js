@@ -1,105 +1,83 @@
-const { getPool, sql } = require('../config/database');
+const { getPool, toBool } = require('../config/database');
 
 class DistrictModel {
     static async getAll() {
-        try {
-            const pool = getPool();
-            const result = await pool.request().query(`
-                SELECT d.*,
-                       (SELECT COUNT(*) FROM Talukas WHERE DistrictID = d.DistrictID AND IsActive = 1) as TalukaCount
-                FROM Districts d
-                WHERE d.IsActive = 1
-                ORDER BY d.DistrictCode
-            `);
-            return result.recordset;
-        } catch (err) {
-            throw err;
-        }
+        const pool = getPool();
+        const result = await pool.query(`
+            SELECT d.*,
+                   (SELECT COUNT(*) FROM "Talukas" WHERE "DistrictID" = d."DistrictID" AND "IsActive" = TRUE) AS "TalukaCount"
+            FROM "Districts" d
+            WHERE d."IsActive" = TRUE
+            ORDER BY d."DistrictCode"
+        `);
+        return result.rows;
     }
 
     static async getById(id) {
-        try {
-            const pool = getPool();
-            const result = await pool.request()
-                .input('DistrictID', sql.Int, id)
-                .query(`
-                    SELECT * FROM Districts 
-                    WHERE DistrictID = @DistrictID AND IsActive = 1
-                `);
-            return result.recordset[0];
-        } catch (err) {
-            throw err;
-        }
+        const pool = getPool();
+        const result = await pool.query(`
+            SELECT * FROM "Districts"
+            WHERE "DistrictID" = $1 AND "IsActive" = TRUE
+        `, [id]);
+        return result.rows[0];
     }
 
     static async create(data) {
-        try {
-            const pool = getPool();
-            const result = await pool.request()
-                .input('DistrictCode', sql.NVarChar, data.DistrictCode)
-                .input('DistrictName', sql.NVarChar, data.DistrictName)
-                .input('StateID', sql.Int, data.StateID || null)
-                .input('OpeningBalance', sql.Decimal, data.OpeningBalance || 0)
-                .input('IsActive', sql.Bit, data.IsActive !== undefined ? data.IsActive : 1)
-                .input('Remarks', sql.NVarChar, data.Remarks || '')
-                .query(`
-                    INSERT INTO Districts (
-                        DistrictCode, DistrictName, StateID, OpeningBalance, IsActive, Remarks
-                    )
-                    VALUES (
-                        @DistrictCode, @DistrictName, @StateID, @OpeningBalance, @IsActive, @Remarks
-                    )
-                    SELECT SCOPE_IDENTITY() as DistrictID
-                `);
-            return result.recordset[0];
-        } catch (err) {
-            throw err;
-        }
+        const pool = getPool();
+        const result = await pool.query(`
+            INSERT INTO "Districts" (
+                "DistrictCode", "DistrictName", "StateID", "OpeningBalance", "IsActive", "Remarks"
+            )
+            VALUES ($1, $2, $3, $4, $5, $6)
+            RETURNING "DistrictID"
+        `, [
+            data.DistrictCode,
+            data.DistrictName,
+            data.StateID || null,
+            data.OpeningBalance || 0,
+            toBool(data.IsActive, true),
+            data.Remarks || ''
+        ]);
+        return result.rows[0];
     }
 
     static async update(id, data) {
-        try {
-            const pool = getPool();
-            await pool.request()
-                .input('DistrictID', sql.Int, id)
-                .input('DistrictCode', sql.NVarChar, data.DistrictCode)
-                .input('DistrictName', sql.NVarChar, data.DistrictName)
-                .input('StateID', sql.Int, data.StateID || null)
-                .input('OpeningBalance', sql.Decimal, data.OpeningBalance || 0)
-                .input('IsActive', sql.Bit, data.IsActive !== undefined ? data.IsActive : 1)
-                .input('Remarks', sql.NVarChar, data.Remarks || '')
-                .query(`
-                    UPDATE Districts 
-                    SET DistrictCode = @DistrictCode,
-                        DistrictName = @DistrictName,
-                        StateID = @StateID,
-                        OpeningBalance = @OpeningBalance,
-                        IsActive = @IsActive,
-                        Remarks = @Remarks,
-                        ModifiedDate = GETDATE()
-                    WHERE DistrictID = @DistrictID
-                `);
-            return this.getById(id);
-        } catch (err) {
-            throw err;
-        }
+        const pool = getPool();
+        await pool.query(`
+            UPDATE "Districts"
+            SET "DistrictCode" = $2,
+                "DistrictName" = $3,
+                "StateID" = $4,
+                "OpeningBalance" = $5,
+                "IsActive" = $6,
+                "Remarks" = $7,
+                "ModifiedDate" = NOW()
+            WHERE "DistrictID" = $1
+        `, [
+            id,
+            data.DistrictCode,
+            data.DistrictName,
+            data.StateID || null,
+            data.OpeningBalance || 0,
+            toBool(data.IsActive, true),
+            data.Remarks || ''
+        ]);
+        return this.getById(id);
     }
 
     static async delete(id) {
         try {
             const pool = getPool();
-            const result = await pool.request()
-                .input('DistrictID', sql.Int, id)
-                .query(`
-                    DELETE FROM Districts 
-                    WHERE DistrictID = @DistrictID
-                `);
-            if (result.rowsAffected[0] === 0) {
+            const result = await pool.query(`
+                DELETE FROM "Districts"
+                WHERE "DistrictID" = $1
+            `, [id]);
+            if (result.rowCount === 0) {
                 throw new Error('Record not found or already deleted');
             }
             return true;
         } catch (err) {
-            if (err.message && (err.message.includes('REFERENCE') || err.message.includes('foreign key'))) {
+            if (err.code === '23503' || (err.message && err.message.toLowerCase().includes('foreign key'))) {
                 throw new Error('Cannot delete this District because it has linked Taluka records. Please delete the child records first.');
             }
             throw err;
@@ -107,57 +85,33 @@ class DistrictModel {
     }
 
     static async confirm(id) {
-        try {
-            const pool = getPool();
-            // First check if the column exists
-            const columnCheck = await pool.request().query(`
-                SELECT COUNT(*) as hasColumn FROM sys.columns 
-                WHERE Name = 'IsConfirmed' AND Object_ID = Object_ID('Districts')
-            `);
-            
-            if (columnCheck.recordset[0].hasColumn > 0) {
-                await pool.request()
-                    .input('DistrictID', sql.Int, id)
-                    .query(`
-                        UPDATE Districts 
-                        SET IsConfirmed = 1, ModifiedDate = GETDATE() 
-                        WHERE DistrictID = @DistrictID
-                    `);
-            } else {
-                await pool.request()
-                    .input('DistrictID', sql.Int, id)
-                    .query(`
-                        UPDATE Districts 
-                        SET ModifiedDate = GETDATE() 
-                        WHERE DistrictID = @DistrictID
-                    `);
-            }
-            
-            const result = await pool.request()
-                .input('DistrictID', sql.Int, id)
-                .query(`
-                    SELECT * FROM Districts WHERE DistrictID = @DistrictID AND IsActive = 1
-                `);
-            return result.recordset[0];
-        } catch (err) {
-            if (err.message.includes('Invalid column name')) {
-                const pool = getPool();
-                await pool.request()
-                    .input('DistrictID', sql.Int, id)
-                    .query(`
-                        UPDATE Districts 
-                        SET ModifiedDate = GETDATE() 
-                        WHERE DistrictID = @DistrictID
-                    `);
-                const result = await pool.request()
-                    .input('DistrictID', sql.Int, id)
-                    .query(`
-                        SELECT * FROM Districts WHERE DistrictID = @DistrictID AND IsActive = 1
-                    `);
-                return result.recordset[0];
-            }
-            throw err;
+        const pool = getPool();
+        const columnCheck = await pool.query(`
+            SELECT COUNT(*) AS "hasColumn"
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'Districts'
+              AND column_name = 'IsConfirmed'
+        `);
+
+        if (columnCheck.rows[0].hasColumn > 0) {
+            await pool.query(`
+                UPDATE "Districts"
+                SET "IsConfirmed" = TRUE, "ModifiedDate" = NOW()
+                WHERE "DistrictID" = $1
+            `, [id]);
+        } else {
+            await pool.query(`
+                UPDATE "Districts"
+                SET "ModifiedDate" = NOW()
+                WHERE "DistrictID" = $1
+            `, [id]);
         }
+
+        const result = await pool.query(`
+            SELECT * FROM "Districts" WHERE "DistrictID" = $1 AND "IsActive" = TRUE
+        `, [id]);
+        return result.rows[0];
     }
 }
 

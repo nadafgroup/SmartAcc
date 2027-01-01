@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
+import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
@@ -7,13 +9,62 @@ import { AccountInfoService, AccountInfo } from '../../services/account-info.ser
 import { AccountGroupService, AccountGroup } from '../../services/account-group.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-account-info',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, DssGridComponent, DssToolbarComponent],
   templateUrl: './account-info.component.html',
   styleUrls: ['./account-info.component.scss']
 })
 export class AccountInfoComponent implements OnInit {
+  gridColumns: DssGridColumn[] = [
+      {
+          "key": "AccountCode",
+          "label": "Account Code",
+          "width": "130px"
+      },
+      {
+          "key": "AccountName",
+          "label": "Account Name",
+          "width": "210px"
+      },
+      {
+          "key": "GroupName",
+          "label": "Group",
+          "width": "150px"
+      },
+      {
+          "key": "City",
+          "label": "City",
+          "width": "120px"
+      },
+      {
+          "key": "Mobile",
+          "label": "Mobile",
+          "fallbackKeys": [
+              "Phone"
+          ],
+          "width": "125px"
+      },
+      {
+          "key": "GSTIN",
+          "label": "GSTIN",
+          "width": "140px"
+      },
+      {
+          "key": "OpeningBalance",
+          "label": "Opening Bal",
+          "type": "currency",
+          "width": "125px"
+      },
+      {
+          "key": "IsActive",
+          "label": "Status",
+          "type": "status",
+          "width": "90px"
+      }
+  ];
+
   accounts: AccountInfo[] = [];
   filteredAccounts: AccountInfo[] = [];
   searchTerm: string = '';
@@ -124,9 +175,22 @@ export class AccountInfoComponent implements OnInit {
 
   resetForm(): void {
     this.accountForm.reset({
+      AccountCode: '',
+      AccountName: '',
+      GroupID: '',
+      Address: '',
+      City: '',
+      State: '',
+      Pincode: '',
+      Phone: '',
+      Mobile: '',
+      Email: '',
+      GSTIN: '',
+      PAN: '',
       OpeningBalance: 0,
       BalanceType: 'Dr',
-      IsActive: true
+      IsActive: true,
+      Remarks: ''
     });
     this.isEditMode = false;
     this.selectedAccountId = null;
@@ -466,5 +530,23 @@ export class AccountInfoComponent implements OnInit {
     this.selectedRowId = null;
     this.isFormFilled = false;
     this.router.navigate(['/dashboard']);
+  }
+
+  closeEditForm(): void {
+    this.showForm = false;
+    this.isEditMode = false;
+    this.selectedRowId = null;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+  }
+
+  startNewRecord(): void {
+    this.selectedRowId = null;
+    this.isEditMode = false;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+    this.showForm = true;
   }
 }

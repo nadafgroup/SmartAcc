@@ -1,4 +1,6 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
+import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { StateService, State } from '../../services/state.service';
@@ -6,13 +8,45 @@ import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-state',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, DssGridComponent, DssToolbarComponent],
   templateUrl: './state.component.html',
   styleUrls: ['./state.component.scss']
 })
 export class StateComponent implements OnInit, OnDestroy {
+  gridColumns: DssGridColumn[] = [
+      {
+          "key": "StateCode",
+          "label": "State Code",
+          "width": "130px"
+      },
+      {
+          "key": "StateName",
+          "label": "State Name",
+          "width": "220px"
+      },
+      {
+          "key": "OpeningBalance",
+          "label": "Opening Balance",
+          "type": "currency",
+          "width": "145px"
+      },
+      {
+          "key": "IsActive",
+          "label": "Status",
+          "type": "status",
+          "width": "100px"
+      },
+      {
+          "key": "IsConfirmed",
+          "label": "Confirmed",
+          "type": "bool",
+          "width": "110px"
+      }
+  ];
+
   states: State[] = [];
   filteredStates: State[] = [];
   selectedRowId: number | null = null;
@@ -384,5 +418,23 @@ export class StateComponent implements OnInit, OnDestroy {
 
   cancel(): void {
     this.toggleForm();
+  }
+
+  closeEditForm(): void {
+    this.showForm = false;
+    this.isEditMode = false;
+    this.selectedRowId = null;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+  }
+
+  startNewRecord(): void {
+    this.selectedRowId = null;
+    this.isEditMode = false;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+    this.showForm = true;
   }
 }

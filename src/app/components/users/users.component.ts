@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
+import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
@@ -6,13 +8,54 @@ import { Router } from '@angular/router';
 import { UserService, User } from '../../services/user.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-users',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, DssGridComponent, DssToolbarComponent],
   templateUrl: './users.component.html',
   styleUrls: ['./users.component.scss']
 })
 export class UsersComponent implements OnInit {
+  gridColumns: DssGridColumn[] = [
+      {
+          "key": "UserCode",
+          "label": "User Code",
+          "width": "115px"
+      },
+      {
+          "key": "Username",
+          "label": "Username",
+          "width": "125px"
+      },
+      {
+          "key": "FullName",
+          "label": "Full Name",
+          "width": "185px"
+      },
+      {
+          "key": "Email",
+          "label": "Email",
+          "width": "190px"
+      },
+      {
+          "key": "Role",
+          "label": "Role",
+          "type": "badge",
+          "width": "95px"
+      },
+      {
+          "key": "Department",
+          "label": "Department",
+          "width": "135px"
+      },
+      {
+          "key": "IsActive",
+          "label": "Status",
+          "type": "status",
+          "width": "90px"
+      }
+  ];
+
   users: User[] = [];
   filteredUsers: User[] = [];
   searchTerm: string = '';
@@ -435,5 +478,23 @@ export class UsersComponent implements OnInit {
     this.selectedRowId = null;
     this.isFormFilled = false;
     this.router.navigate(['/dashboard']);
+  }
+
+  closeEditForm(): void {
+    this.showForm = false;
+    this.isEditMode = false;
+    this.selectedRowId = null;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+  }
+
+  startNewRecord(): void {
+    this.selectedRowId = null;
+    this.isEditMode = false;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+    this.showForm = true;
   }
 }

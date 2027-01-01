@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
+import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
@@ -6,13 +8,53 @@ import { Router } from '@angular/router';
 import { FirmService, Firm } from '../../services/firm.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-firm',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, DssGridComponent, DssToolbarComponent],
   templateUrl: './firm.component.html',
   styleUrls: ['./firm.component.scss']
 })
 export class FirmComponent implements OnInit {
+  gridColumns: DssGridColumn[] = [
+      {
+          "key": "Code",
+          "label": "Code",
+          "width": "110px"
+      },
+      {
+          "key": "TradeName",
+          "label": "Trade Name",
+          "width": "210px"
+      },
+      {
+          "key": "Alias",
+          "label": "Alias",
+          "width": "120px"
+      },
+      {
+          "key": "Place",
+          "label": "Place",
+          "width": "130px"
+      },
+      {
+          "key": "State",
+          "label": "State",
+          "width": "130px"
+      },
+      {
+          "key": "Pincode",
+          "label": "Pincode",
+          "width": "100px"
+      },
+      {
+          "key": "IsActive",
+          "label": "Status",
+          "type": "status",
+          "width": "90px"
+      }
+  ];
+
   firms: Firm[] = [];
   filteredFirms: Firm[] = [];
   searchTerm: string = '';
@@ -446,5 +488,23 @@ export class FirmComponent implements OnInit {
     this.selectedRowId = null;
     this.isFormFilled = false;
     this.router.navigate(['/dashboard']);
+  }
+
+  closeEditForm(): void {
+    this.showForm = false;
+    this.isEditMode = false;
+    this.selectedRowId = null;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+  }
+
+  startNewRecord(): void {
+    this.selectedRowId = null;
+    this.isEditMode = false;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+    this.showForm = true;
   }
 }

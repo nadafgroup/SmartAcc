@@ -4,20 +4,17 @@
    PAGE-SPECIFIC OVERRIDES (User Management)
    ============================================ */
 
-// Only add minimal overrides if needed, otherwise use common.scss
-
-// Custom badge colors for user roles (optional - can use common badge classes)
 .badge-role-admin {
-  background: linear-gradient(135deg, #667eea, #764ba2) !important;
-  color: white !important;
+  background: linear-gradient(135deg, #0f2447, #1a3a70) !important;
+  color: #ffffff !important;
 }
 
 .badge-role-user {
-  background: linear-gradient(135deg, #48bb78, #38a169) !important;
-  color: white !important;
+  background: #ccfbf1 !important;
+  color: #115e59 !important;
 }
 
 .badge-role-manager {
-  background: linear-gradient(135deg, #f6ad55, #ed8936) !important;
-  color: white !important;
+  background: #fef3c7 !important;
+  color: #92400e !important;
 }

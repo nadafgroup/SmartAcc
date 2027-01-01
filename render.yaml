@@ -1,0 +1,24 @@
+# Render Blueprint — Deploy BizNex ERP (Angular 22 + Node.js/Express + PostgreSQL)
+databases:
+  - name: biznex-db
+    databaseName: accsmartdb
+    user: biznex
+    plan: free
+
+services:
+  - type: web
+    name: biznex-erp
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: node server/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: DATABASE_URL
+        fromDatabase:
+          name: biznex-db
+          property: connectionString

@@ -1,4 +1,6 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
+import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { Component, OnInit, inject, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
@@ -7,13 +9,48 @@ import { BranchService, Branch } from '../../services/branch.service';
 import { FirmService } from '../../services/firm.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-branches',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, DssGridComponent, DssToolbarComponent],
   templateUrl: './branches.component.html',
   styleUrls: ['./branches.component.scss']
 })
 export class BranchesComponent implements OnInit {
+  gridColumns: DssGridColumn[] = [
+      {
+          "key": "Code",
+          "label": "Branch Code",
+          "width": "120px"
+      },
+      {
+          "key": "Name",
+          "label": "Branch Name",
+          "width": "200px"
+      },
+      {
+          "key": "FirmName",
+          "label": "Firm",
+          "width": "180px"
+      },
+      {
+          "key": "ContactPerson",
+          "label": "Contact Person",
+          "width": "150px"
+      },
+      {
+          "key": "Place",
+          "label": "Place",
+          "width": "120px"
+      },
+      {
+          "key": "IsActive",
+          "label": "Status",
+          "type": "status",
+          "width": "95px"
+      }
+  ];
+
   branches: Branch[] = [];
   filteredBranches: Branch[] = [];
   firms: any[] = [];
@@ -435,5 +472,23 @@ export class BranchesComponent implements OnInit {
     this.selectedRowId = null;
     this.isFormFilled = false;
     this.router.navigate(['/dashboard']);
+  }
+
+  closeEditForm(): void {
+    this.showForm = false;
+    this.isEditMode = false;
+    this.selectedRowId = null;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+  }
+
+  startNewRecord(): void {
+    this.selectedRowId = null;
+    this.isEditMode = false;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+    this.showForm = true;
   }
 }

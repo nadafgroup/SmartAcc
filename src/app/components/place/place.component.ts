@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
+import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
@@ -9,13 +11,54 @@ import { DistrictService, District } from '../../services/district.service';
 import { StateService, State } from '../../services/state.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-place',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, DssGridComponent, DssToolbarComponent],
   templateUrl: './place.component.html',
   styleUrls: ['./place.component.scss']
 })
 export class PlaceComponent implements OnInit {
+  gridColumns: DssGridColumn[] = [
+      {
+          "key": "PlaceCode",
+          "label": "Place Code",
+          "width": "120px"
+      },
+      {
+          "key": "PlaceName",
+          "label": "Place Name",
+          "width": "190px"
+      },
+      {
+          "key": "TalukaName",
+          "label": "Taluka",
+          "width": "145px"
+      },
+      {
+          "key": "DistrictName",
+          "label": "District",
+          "width": "145px"
+      },
+      {
+          "key": "Pincode",
+          "label": "Pincode",
+          "width": "100px"
+      },
+      {
+          "key": "IsActive",
+          "label": "Status",
+          "type": "status",
+          "width": "90px"
+      },
+      {
+          "key": "IsConfirmed",
+          "label": "Confirmed",
+          "type": "bool",
+          "width": "100px"
+      }
+  ];
+
   places: Place[] = [];
   filteredPlaces: Place[] = [];
   states: State[] = [];
@@ -577,5 +620,23 @@ export class PlaceComponent implements OnInit {
     this.selectedPlaceId = null;
     this.error = '';
     this.success = '';
+  }
+
+  closeEditForm(): void {
+    this.showForm = false;
+    this.isEditMode = false;
+    this.selectedRowId = null;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+  }
+
+  startNewRecord(): void {
+    this.selectedRowId = null;
+    this.isEditMode = false;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+    this.showForm = true;
   }
 }

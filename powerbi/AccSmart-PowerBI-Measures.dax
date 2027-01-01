@@ -1,0 +1,39 @@
+// =====================================================================
+// AccSmart Power BI DAX Measures
+// Copy and paste these into Power BI Desktop -> Modeling -> New Measure
+// =====================================================================
+
+// ---- Daybook / Vouchers (table: vw_bi_daybook) ----
+Total Debit = SUM(vw_bi_daybook[DebitAmount])
+Total Credit = SUM(vw_bi_daybook[CreditAmount])
+Net Movement = [Total Debit] - [Total Credit]
+Voucher Count = DISTINCTCOUNT(vw_bi_daybook[VoucherID])
+
+// ---- Trial Balance (table: vw_bi_trial_balance) ----
+TB Opening Dr = SUM(vw_bi_trial_balance[OpeningDebit])
+TB Opening Cr = SUM(vw_bi_trial_balance[OpeningCredit])
+TB Closing Dr = SUM(vw_bi_trial_balance[ClosingDebit])
+TB Closing Cr = SUM(vw_bi_trial_balance[ClosingCredit])
+TB Difference = [TB Closing Dr] - [TB Closing Cr]
+
+// ---- Profit & Loss (table: vw_bi_profit_loss) ----
+Total Income = CALCULATE(SUM(vw_bi_profit_loss[Amount]), vw_bi_profit_loss[PLSection] = "Income")
+Total Expenses = CALCULATE(SUM(vw_bi_profit_loss[Amount]), vw_bi_profit_loss[PLSection] = "Expense")
+Net Profit = [Total Income] - [Total Expenses]
+Profit Margin % = DIVIDE([Net Profit], [Total Income], 0)
+
+// ---- Balance Sheet (table: vw_bi_balance_sheet) ----
+Total Assets = CALCULATE(SUM(vw_bi_balance_sheet[Amount]), vw_bi_balance_sheet[BSSection] = "Assets")
+Total Liabilities & Equity = CALCULATE(SUM(vw_bi_balance_sheet[Amount]), vw_bi_balance_sheet[BSSection] = "Liabilities & Equity") + [Net Profit]
+Balance Sheet Check = [Total Assets] - [Total Liabilities & Equity]
+
+// ---- Stock & Inventory (table: vw_bi_stock_summary) ----
+Total Stock Qty = SUM(vw_bi_stock_summary[StockQuantity])
+Total Stock Value = SUM(vw_bi_stock_summary[StockValue])
+Active Products = CALCULATE(DISTINCTCOUNT(vw_bi_stock_summary[ProductID]), vw_bi_stock_summary[IsActive] = TRUE())
+
+// ---- Purchase Register (table: vw_bi_purchases) ----
+Total Purchase Value = SUM(vw_bi_purchases[LineTotal])
+Total Purchase GST = SUM(vw_bi_purchases[TaxAmount])
+Total Purchase Qty = SUM(vw_bi_purchases[Quantity])
+Purchase Invoice Count = DISTINCTCOUNT(vw_bi_purchases[PurchaseID])

@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
+import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
@@ -7,13 +9,56 @@ import { DistrictService, District } from '../../services/district.service';
 import { StateService, State } from '../../services/state.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-district',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, DssGridComponent, DssToolbarComponent],
   templateUrl: './district.component.html',
   styleUrls: ['./district.component.scss']
 })
 export class DistrictComponent implements OnInit {
+  gridColumns: DssGridColumn[] = [
+      {
+          "key": "DistrictCode",
+          "label": "District Code",
+          "width": "130px"
+      },
+      {
+          "key": "DistrictName",
+          "label": "District Name",
+          "width": "200px"
+      },
+      {
+          "key": "StateName",
+          "label": "State Name",
+          "width": "150px"
+      },
+      {
+          "key": "OpeningBalance",
+          "label": "Opening Bal",
+          "type": "currency",
+          "width": "125px"
+      },
+      {
+          "key": "TalukaCount",
+          "label": "Talukas",
+          "type": "number",
+          "width": "90px"
+      },
+      {
+          "key": "IsActive",
+          "label": "Status",
+          "type": "status",
+          "width": "90px"
+      },
+      {
+          "key": "IsConfirmed",
+          "label": "Confirmed",
+          "type": "bool",
+          "width": "100px"
+      }
+  ];
+
   districts: District[] = [];
   filteredDistricts: District[] = [];
   states: State[] = [];
@@ -424,5 +469,23 @@ export class DistrictComponent implements OnInit {
     this.selectedRowId = null;
     this.isFormFilled = false;
     this.router.navigate(['/dashboard']);
+  }
+
+  closeEditForm(): void {
+    this.showForm = false;
+    this.isEditMode = false;
+    this.selectedRowId = null;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+  }
+
+  startNewRecord(): void {
+    this.selectedRowId = null;
+    this.isEditMode = false;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+    this.showForm = true;
   }
 }

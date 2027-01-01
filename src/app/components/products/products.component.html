@@ -13,50 +13,45 @@
   </div>
 
   <!-- Main Card -->
-  <div class="card-modern">
-    <div class="card-header">
-      <h4>
-        <i class="bi bi-box-seam"></i>
-        Products Master
-        <span class="badge-count">{{ products.length }} Records</span>
-      </h4>
-    </div>
 
-    <!-- Action Toolbar -->
-    <div class="action-toolbar">
-      <button class="btn-action-toolbar btn-add" (click)="toggleForm()" [disabled]="showForm" title="Add New Record">
-        <i class="bi bi-plus-circle-fill"></i> Add
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-edit" (click)="onEdit()" [disabled]="!selectedRowId || showForm" title="Edit Selected Record">
-        <i class="bi bi-pencil-fill"></i> Edit
-      </button>
-      <button class="btn-action-toolbar btn-delete" (click)="deleteSelected()" [disabled]="!selectedRowId || showForm" title="Delete Selected Record">
-        <i class="bi bi-trash-fill"></i> Delete
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-print" (click)="onPrint()" [disabled]="showForm" title="Print Record">
-        <i class="bi bi-printer-fill"></i> Print
-      </button>
-      <button class="btn-action-toolbar btn-attach" (click)="onAttach()" [disabled]="showForm" title="Attach File">
-        <i class="bi bi-paperclip"></i> Attach
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-confirm" (click)="onConfirm()" [disabled]="!selectedRowId || !showForm" title="Confirm Record">
-        <i class="bi bi-check-circle-fill"></i> Confirm
-      </button>
-      <button class="btn-action-toolbar btn-undo" (click)="onUndo()" [disabled]="!showForm" title="Undo Last Action">
-        <i class="bi bi-arrow-counterclockwise"></i> Undo
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-close" (click)="onClose()" title="Close Form">
-        <i class="bi bi-x-circle-fill"></i> Close
-      </button>
-    </div>
+  <!-- LIST VIEW (DSSERP Data Grid Style) -->
+  <app-dss-grid
+    *ngIf="!showForm"
+    title="Product Catalog"
+    [rows]="products"
+    [columns]="gridColumns"
+    idKey="ProductID"
+    [loading]="loading"
+    [selectedId]="selectedRowId"
+    [showStatusFilter]="true"
+    statusKey="IsActive"
+    noticeTitle="Inventory check reminder"
+    noticeText="Keep product prices and stock quantities updated for accurate billing and valuation."
+    (addNew)="startNewRecord()"
+    (editRow)="editProduct($event)"
+    (deleteRow)="deleteProduct($event.ProductID)"
+    (rowSelect)="selectRow($event.ProductID)">
+  </app-dss-grid>
 
-    <div class="card-body">
-      <!-- Form Section -->
-      <div *ngIf="showForm" class="form-section">
+  <!-- NEW / EDIT FORM VIEW (DSSERP Entry Page Style) -->
+  <div *ngIf="showForm" class="dss-edit-page">
+    <app-dss-toolbar
+      title="Product Master"
+      [disableNew]="!isEditMode"
+      [showEdit]="false"
+      [showAttach]="true"
+      [saving]="loading"
+      [disableSave]="loading"
+      (newClick)="startNewRecord()"
+      (saveClick)="onSubmit()"
+      (undoClick)="onUndo()"
+      (printClick)="onPrint()"
+      (attachClick)="onAttach()"
+      (closeClick)="closeEditForm()">
+    </app-dss-toolbar>
+
+    <div class="dss-edit-body">
+      <div class="form-section">
         <h5>
           <i class="bi" [class.bi-pencil-square]="isEditMode" [class.bi-plus-circle]="!isEditMode"></i>
           {{ isEditMode ? 'Edit' : 'Add New' }} Product
@@ -136,144 +131,7 @@
             </div>
           </div>
 
-          <div class="form-actions mt-4">
-            <button type="submit" class="btn btn-primary-gradient" [disabled]="productForm.invalid">
-              <i class="bi" [class.bi-pencil-fill]="isEditMode" [class.bi-plus-circle-fill]="!isEditMode"></i>
-              {{ isEditMode ? 'Update' : 'Save' }}
-            </button>
-            <button type="button" class="btn btn-secondary-gradient ms-2" (click)="toggleForm()">
-              <i class="bi bi-x-circle-fill"></i> Cancel
-            </button>
-          </div>
         </form>
-      </div>
-
-      <!-- Filter Bar -->
-      <div class="filter-bar" *ngIf="!showForm">
-        <div class="filter-input-group">
-          <i class="bi bi-search"></i>
-          <input 
-            type="text" 
-            class="filter-input" 
-            placeholder="Search by Code, Name or Category..." 
-            [(ngModel)]="searchTerm"
-            (input)="applyFilter()">
-          <button *ngIf="searchTerm" class="filter-clear" (click)="searchTerm=''; applyFilter()">
-            <i class="bi bi-x-circle-fill"></i>
-          </button>
-        </div>
-        <span class="filter-count" *ngIf="filteredProducts.length !== products.length">
-          Showing {{ filteredProducts.length }} of {{ products.length }} records
-        </span>
-      </div>
-
-      <!-- Table Section -->
-      <div class="table-responsive">
-        <div *ngIf="loading && !showForm" class="text-center py-5">
-          <div class="spinner-modern"></div>
-          <p class="text-muted mt-3">Loading products...</p>
-        </div>
-        
-        <!-- Desktop Table View -->
-        <table class="table-modern desktop-view" *ngIf="!loading">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Product Code</th>
-              <th>Product Name</th>
-              <th>Category</th>
-              <th>Price</th>
-              <th>Stock Quantity</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let product of filteredProducts; let i = index"
-                [class.selected-row]="selectedRowId === product.ProductID"
-                (click)="selectRow(product.ProductID!)">
-              <td>{{ i + 1 }}</td>
-              <td><strong>{{ product.ProductCode }}</strong></td>
-              <td>{{ product.ProductName }}</td>
-              <td><span class="badge badge-category">{{ product.Category }}</span></td>
-              <td class="text-end fw-bold">{{ product.Price | number:'1.2-2' }}</td>
-              <td class="text-center">{{ product.StockQuantity }}</td>
-              <td>
-                <span class="badge" [class.badge-active]="product.IsActive"
-                                   [class.badge-inactive]="!product.IsActive">
-                  <span class="status-dot" [class.active]="product.IsActive" [class.inactive]="!product.IsActive"></span>
-                  {{ product.IsActive ? 'Active' : 'Inactive' }}
-                </span>
-              </td>
-              <td (click)="$event.stopPropagation()">
-                <button class="btn-action btn-edit" (click)="editProduct(product)" title="Edit">
-                  <i class="bi bi-pencil-fill"></i>
-                </button>
-                <button class="btn-action btn-delete" (click)="deleteProduct(product.ProductID!)" title="Delete">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
-              </td>
-            </tr>
-            <tr *ngIf="products.length === 0">
-              <td colspan="8" class="text-center py-5">
-                <i class="bi bi-inbox" style="font-size: 2rem; color: #a0aec0;"></i>
-                <p class="text-muted mt-2">No products found. Click "Add" to create one.</p>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <!-- Mobile Card View -->
-        <div class="mobile-cards" *ngIf="!loading">
-          <div *ngIf="filteredProducts.length === 0" class="text-center py-5">
-            <i class="bi bi-inbox" style="font-size: 2rem; color: #a0aec0;"></i>
-            <p class="text-muted mt-2">No products found.</p>
-          </div>
-          <div class="product-card" *ngFor="let product of filteredProducts; let i = index"
-               [class.selected-card]="selectedRowId === product.ProductID"
-               (click)="selectRow(product.ProductID!)">
-            <div class="card-header-row">
-              <span class="card-index">#{{ i + 1 }}</span>
-              <span class="card-code"><strong>{{ product.ProductCode }}</strong></span>
-              <div class="card-actions" (click)="$event.stopPropagation()">
-                <button class="btn-action btn-edit" (click)="editProduct(product)" title="Edit">
-                  <i class="bi bi-pencil-fill"></i>
-                </button>
-                <button class="btn-action btn-delete" (click)="deleteProduct(product.ProductID!)" title="Delete">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
-              </div>
-            </div>
-            <div class="card-body-row">
-              <div class="card-field">
-                <span class="field-label">Product Name</span>
-                <span class="field-value">{{ product.ProductName }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Category</span>
-                <span class="field-value"><span class="badge badge-category">{{ product.Category }}</span></span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Price</span>
-                <span class="field-value fw-bold">{{ product.Price | number:'1.2-2' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Stock Quantity</span>
-                <span class="field-value">{{ product.StockQuantity }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Status</span>
-                <span class="field-value">
-                  <span class="badge" [class.badge-active]="product.IsActive"
-                                     [class.badge-inactive]="!product.IsActive">
-                    <span class="status-dot" [class.active]="product.IsActive" [class.inactive]="!product.IsActive"></span>
-                    {{ product.IsActive ? 'Active' : 'Inactive' }}
-                  </span>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   </div>

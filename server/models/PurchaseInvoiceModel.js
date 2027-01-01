@@ -1,0 +1,250 @@
+const { getPool } = require('../config/database');
+const VoucherModel = require('./VoucherModel');
+const { recalcPOStatus, recalcInwardStatus } = require('./PurchaseCycleModel');
+const { adjustBatchStock } = require('./BatchStockHelper');
+const { computeLineErp, computeHeaderErpTotals, persistHeaderErp, persistLineErp, saveCharges, getCharges, deleteCharges } = require('./ErpCalcHelper');
+const { buildPostingLines } = require('./AccountPostingHelper');
+
+class PurchaseInvoiceModel {
+    static async getNextInvoiceNo() {
+        const year = new Date().getFullYear();
+        const res = await getPool().query(`SELECT COUNT(*) AS cnt FROM "PurchaseInvoices"`);
+        const seq = String((res.rows[0].cnt || 0) + 1).padStart(4, '0');
+        return `PINV-${year}-${seq}`;
+    }
+
+    static async getAll() {
+        const res = await getPool().query(`
+            SELECT p.*,
+                   ai."AccountName" AS "SupplierName",
+                   ai."AccountCode" AS "SupplierCode",
+                   f."TradeName" AS "FirmName",
+                   (SELECT COUNT(*) FROM "PurchaseInvoiceItems" pi WHERE pi."PurchaseID" = p."PurchaseID") AS "ItemCount"
+            FROM "PurchaseInvoices" p
+            INNER JOIN "AccountInfo" ai ON p."SupplierAccountID" = ai."AccountID"
+            LEFT JOIN "Firms" f ON p."FirmID" = f."FirmID"
+            ORDER BY p."InvoiceDate" DESC, p."PurchaseID" DESC
+        `);
+        return res.rows;
+    }
+
+    static async getById(id) {
+        const pool = getPool();
+        const hRes = await pool.query(`
+            SELECT p.*, ai."AccountName" AS "SupplierName", ai."AccountCode" AS "SupplierCode"
+            FROM "PurchaseInvoices" p
+            INNER JOIN "AccountInfo" ai ON p."SupplierAccountID" = ai."AccountID"
+            WHERE p."PurchaseID" = $1
+        `, [id]);
+        if (hRes.rows.length === 0) return null;
+
+        const iRes = await pool.query(`
+            SELECT pi.*, pr."ProductCode", pr."ProductName", u."UnitCode"
+            FROM "PurchaseInvoiceItems" pi
+            INNER JOIN "Products" pr ON pi."ProductID" = pr."ProductID"
+            LEFT JOIN "Units" u ON pi."UnitID" = u."UnitID"
+            WHERE pi."PurchaseID" = $1
+            ORDER BY pi."LineNo", pi."ItemID"
+        `, [id]);
+
+        const charges = await getCharges('PurchaseInvoice', id);
+        return { ...hRes.rows[0], items: iRes.rows, charges };
+    }
+
+    static async create(data) {
+        if (!data.SupplierAccountID) throw new Error('Supplier account is required.');
+        if (!Array.isArray(data.items) || data.items.length === 0) throw new Error('At least one product line item is required.');
+
+        const partyType = data.PartyType || 'Local';
+        const normalized = data.items.map((it, idx) => {
+            const qty = Number(it.Quantity || 0);
+            if (!it.ProductID) throw new Error(`Item ${idx + 1}: Product is required.`);
+            if (qty <= 0) throw new Error(`Item ${idx + 1}: Quantity must be greater than 0.`);
+            const erp = computeLineErp(it, qty, partyType);
+            return {
+                LineNo: idx + 1,
+                ProductID: Number(it.ProductID),
+                UnitID: it.UnitID ? Number(it.UnitID) : null,
+                SourcePOID: it.SourcePOID ? Number(it.SourcePOID) : null,
+                SourcePOItemID: it.SourcePOItemID ? Number(it.SourcePOItemID) : null,
+                SourceInwardID: it.SourceInwardID ? Number(it.SourceInwardID) : null,
+                SourceInwardItemID: it.SourceInwardItemID ? Number(it.SourceInwardItemID) : null,
+                BatchNo: (it.BatchNo || '').toString().trim() || null,
+                MfgDate: it.MfgDate || null,
+                ExpiryDate: it.ExpiryDate || null,
+                Quantity: qty,
+                Rate: Number(it.Rate || 0),
+                DiscountPercent: Number(it.DiscPer === 'Pct' ? (it.DiscRate ?? it.DiscountPercent ?? 0) : (it.DiscountPercent || 0)),
+                TaxPercent: Number(it.TaxPercent || (erp.SGSTPercent + erp.CGSTPercent + erp.IGSTPercent) || 0),
+                erp
+            };
+        });
+
+        const totals = computeHeaderErpTotals(data, normalized.map(n => n.erp), data.charges || []);
+        const invoiceNo = data.InvoiceNo?.trim() || await this.getNextInvoiceNo();
+        const refType = data.RefType || (normalized.some(i => i.SourceInwardItemID) ? 'Inward' : (normalized.some(i => i.SourcePOItemID) ? 'PO' : 'Direct'));
+
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+
+            const hRes = await client.query(`
+                INSERT INTO "PurchaseInvoices" (
+                    "InvoiceNo", "InvoiceDate", "SupplierAccountID", "FirmID", "BranchID", "FinancialYearID",
+                    "BillNo", "BillDate", "SubTotal", "DiscountAmount", "TaxAmount", "RoundOff", "NetAmount",
+                    "PaymentMode", "Status", "Remarks", "CreatedBy", "RefType", "RefID", "RefNo"
+                )
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+                RETURNING "PurchaseID"
+            `, [
+                invoiceNo, data.InvoiceDate, Number(data.SupplierAccountID),
+                data.FirmID || null, data.BranchID || null, data.FinancialYearID || null,
+                data.BillNo || '', data.BillDate || data.InvoiceDate,
+                totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, totals.roundOff, totals.netAmount,
+                data.PaymentMode || 'Credit', data.Status || 'Posted', data.Remarks || '', data.CreatedBy || 'Admin',
+                refType, data.RefID ? Number(data.RefID) : null, data.RefNo || ''
+            ]);
+
+            const purchaseId = hRes.rows[0].PurchaseID;
+            await persistHeaderErp(client, 'PurchaseInvoices', 'PurchaseID', purchaseId, data, totals);
+            await saveCharges(client, 'PurchaseInvoice', purchaseId, totals.normCharges);
+
+            const touchedPOs = new Set();
+            const touchedInwards = new Set();
+
+            for (const item of normalized) {
+                const iRes = await client.query(`
+                    INSERT INTO "PurchaseInvoiceItems" (
+                        "PurchaseID", "LineNo", "ProductID", "UnitID", "Quantity", "Rate",
+                        "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal",
+                        "SourcePOID", "SourcePOItemID", "SourceInwardID", "SourceInwardItemID",
+                        "BatchNo", "MfgDate", "ExpiryDate"
+                    )
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+                    RETURNING "ItemID"
+                `, [
+                    purchaseId, item.LineNo, item.ProductID, item.UnitID, item.Quantity, item.Rate,
+                    item.DiscountPercent, item.TaxPercent, item.erp.TaxAmount, item.erp.LineTotal,
+                    item.SourcePOID, item.SourcePOItemID, item.SourceInwardID, item.SourceInwardItemID,
+                    item.BatchNo, item.MfgDate, item.ExpiryDate
+                ]);
+                await persistLineErp(client, 'PurchaseInvoiceItems', 'ItemID', iRes.rows[0].ItemID, item.erp);
+
+                if (item.SourceInwardItemID) {
+                    const inwUp = await client.query(`
+                        UPDATE "PurchaseInwardItems" SET "InvoicedQty" = "InvoicedQty" + $1
+                        WHERE "InwardItemID" = $2 RETURNING "InwardID"
+                    `, [item.Quantity, item.SourceInwardItemID]);
+                    if (inwUp.rows[0]?.InwardID) touchedInwards.add(inwUp.rows[0].InwardID);
+                } else {
+                    await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(item.Quantity), item.ProductID]);
+                    await adjustBatchStock(client, {
+                        ProductID: item.ProductID, BatchNo: item.BatchNo, MfgDate: item.MfgDate,
+                        ExpiryDate: item.ExpiryDate, UnitID: item.UnitID, Rate: item.Rate, QtyDelta: item.Quantity
+                    });
+                    if (item.SourcePOItemID) {
+                        const poUp = await client.query(`
+                            UPDATE "PurchaseOrderItems" SET "BilledQty" = "BilledQty" + $1
+                            WHERE "POItemID" = $2 RETURNING "POID"
+                        `, [item.Quantity, item.SourcePOItemID]);
+                        if (poUp.rows[0]?.POID) touchedPOs.add(poUp.rows[0].POID);
+                    }
+                }
+            }
+
+            for (const poId of touchedPOs) await recalcPOStatus(client, poId);
+            for (const inwId of touchedInwards) await recalcInwardStatus(client, inwId);
+
+            // Auto-post balanced double-entry Purchase Voucher (Party + Purchase + GST + Charges + Round Off + TDS)
+            if (totals.netAmount > 0) {
+                const lines = await buildPostingLines(client, {
+                    side: 'purchase',
+                    docKind: 'invoice',
+                    docNo: invoiceNo,
+                    partyAccountId: Number(data.SupplierAccountID),
+                    rcm: data.RCM || 'NO',
+                    preferredMainAccountId: data.PurchaseAccountID ? Number(data.PurchaseAccountID) : null,
+                    totals
+                });
+                const voucher = await VoucherModel.create({
+                    VoucherNo: `PUR-${invoiceNo}`,
+                    VoucherDate: data.InvoiceDate,
+                    VoucherType: 'Purchase',
+                    FirmID: data.FirmID || null,
+                    BranchID: data.BranchID || null,
+                    FinancialYearID: data.FinancialYearID || null,
+                    ReferenceNo: invoiceNo,
+                    Narration: `Auto-posted from Purchase Invoice ${invoiceNo}${data.RefNo ? ' [Ref: ' + data.RefNo + ']' : ''}${data.BillNo ? ' (Bill ' + data.BillNo + ')' : ''}`,
+                    lines
+                }, client);
+                await client.query(`UPDATE "PurchaseInvoices" SET "VoucherID" = $1 WHERE "PurchaseID" = $2`, [voucher.VoucherID, purchaseId]);
+            }
+
+            await client.query('COMMIT');
+            return await this.getById(purchaseId);
+        } catch (err) {
+            await client.query('ROLLBACK');
+            throw err;
+        } finally {
+            client.release();
+        }
+    }
+
+    static async delete(id) {
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const existing = await client.query(`SELECT "VoucherID" FROM "PurchaseInvoices" WHERE "PurchaseID" = $1`, [id]);
+            if (existing.rows.length === 0) { await client.query('ROLLBACK'); return false; }
+
+            const items = await client.query(`
+                SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate",
+                       "Quantity", "SourcePOItemID", "SourceInwardItemID"
+                FROM "PurchaseInvoiceItems" WHERE "PurchaseID" = $1
+            `, [id]);
+            const touchedPOs = new Set();
+            const touchedInwards = new Set();
+
+            for (const it of items.rows) {
+                if (it.SourceInwardItemID) {
+                    const inwUp = await client.query(`
+                        UPDATE "PurchaseInwardItems" SET "InvoicedQty" = GREATEST(0, "InvoicedQty" - $1)
+                        WHERE "InwardItemID" = $2 RETURNING "InwardID"
+                    `, [it.Quantity, it.SourceInwardItemID]);
+                    if (inwUp.rows[0]?.InwardID) touchedInwards.add(inwUp.rows[0].InwardID);
+                } else {
+                    await client.query(`UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2`, [Math.round(it.Quantity), it.ProductID]);
+                    await adjustBatchStock(client, {
+                        ProductID: it.ProductID, BatchNo: it.BatchNo, MfgDate: it.MfgDate,
+                        ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: -Number(it.Quantity)
+                    });
+                    if (it.SourcePOItemID) {
+                        const poUp = await client.query(`
+                            UPDATE "PurchaseOrderItems" SET "BilledQty" = GREATEST(0, "BilledQty" - $1)
+                            WHERE "POItemID" = $2 RETURNING "POID"
+                        `, [it.Quantity, it.SourcePOItemID]);
+                        if (poUp.rows[0]?.POID) touchedPOs.add(poUp.rows[0].POID);
+                    }
+                }
+            }
+
+            await deleteCharges(client, 'PurchaseInvoice', id);
+            const voucherId = existing.rows[0].VoucherID;
+            await client.query(`DELETE FROM "PurchaseInvoices" WHERE "PurchaseID" = $1`, [id]);
+            if (voucherId) await client.query(`DELETE FROM "Vouchers" WHERE "VoucherID" = $1`, [voucherId]);
+
+            for (const poId of touchedPOs) await recalcPOStatus(client, poId);
+            for (const inwId of touchedInwards) await recalcInwardStatus(client, inwId);
+
+            await client.query('COMMIT');
+            return true;
+        } catch (err) {
+            await client.query('ROLLBACK');
+            throw err;
+        } finally {
+            client.release();
+        }
+    }
+}
+
+module.exports = PurchaseInvoiceModel;

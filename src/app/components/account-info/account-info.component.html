@@ -13,50 +13,45 @@
   </div>
 
   <!-- Main Card -->
-  <div class="card-modern">
-    <div class="card-header">
-      <h4>
-        <i class="bi bi-people-fill"></i>
-        Account Info Master
-        <span class="badge-count">{{ filteredAccounts.length }} Records</span>
-      </h4>
-    </div>
 
-    <!-- Action Toolbar -->
-    <div class="action-toolbar">
-      <button class="btn-action-toolbar btn-add" (click)="toggleForm()" [disabled]="showForm" title="Add New Record">
-        <i class="bi bi-plus-circle-fill"></i> Add
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-edit" (click)="onEdit()" [disabled]="!selectedRowId || showForm" title="Edit Selected Record">
-        <i class="bi bi-pencil-fill"></i> Edit
-      </button>
-      <button class="btn-action-toolbar btn-delete" (click)="deleteSelected()" [disabled]="!selectedRowId || showForm" title="Delete Selected Record">
-        <i class="bi bi-trash-fill"></i> Delete
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-print" (click)="onPrint()" [disabled]="showForm" title="Print Record">
-        <i class="bi bi-printer-fill"></i> Print
-      </button>
-      <button class="btn-action-toolbar btn-attach" (click)="onAttach()" [disabled]="showForm" title="Attach File">
-        <i class="bi bi-paperclip"></i> Attach
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-confirm" (click)="onConfirm()" [disabled]="!selectedRowId || !showForm" title="Confirm Record">
-        <i class="bi bi-check-circle-fill"></i> Confirm
-      </button>
-      <button class="btn-action-toolbar btn-undo" (click)="onUndo()" [disabled]="!showForm" title="Undo Last Action">
-        <i class="bi bi-arrow-counterclockwise"></i> Undo
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-close" (click)="onClose()" title="Close Form">
-        <i class="bi bi-x-circle-fill"></i> Close
-      </button>
-    </div>
+  <!-- LIST VIEW (DSSERP Data Grid Style) -->
+  <app-dss-grid
+    *ngIf="!showForm"
+    title="Account Ledger"
+    [rows]="accounts"
+    [columns]="gridColumns"
+    idKey="AccountID"
+    [loading]="loading"
+    [selectedId]="selectedRowId"
+    [showStatusFilter]="true"
+    statusKey="IsActive"
+    noticeTitle="Please check account details before taking action"
+    noticeText="Review account group mapping, opening balance, and contact details before updating or deleting any ledger."
+    (addNew)="startNewRecord()"
+    (editRow)="editAccount($event)"
+    (deleteRow)="deleteAccount($event.AccountID)"
+    (rowSelect)="selectRow($event.AccountID)">
+  </app-dss-grid>
 
-    <div class="card-body">
-      <!-- Form Section -->
-      <div *ngIf="showForm" class="form-section">
+  <!-- NEW / EDIT FORM VIEW (DSSERP Entry Page Style) -->
+  <div *ngIf="showForm" class="dss-edit-page">
+    <app-dss-toolbar
+      title="Account Ledger Master"
+      [disableNew]="!isEditMode"
+      [showEdit]="false"
+      [showAttach]="true"
+      [saving]="loading"
+      [disableSave]="loading"
+      (newClick)="startNewRecord()"
+      (saveClick)="onSubmit()"
+      (undoClick)="onUndo()"
+      (printClick)="onPrint()"
+      (attachClick)="onAttach()"
+      (closeClick)="closeEditForm()">
+    </app-dss-toolbar>
+
+    <div class="dss-edit-body">
+      <div class="form-section">
         <h5>
           <i class="bi" [class.bi-pencil-square]="isEditMode" [class.bi-plus-circle]="!isEditMode"></i>
           {{ isEditMode ? 'Edit' : 'Add New' }} Account
@@ -191,158 +186,7 @@
             </div>
           </div>
           
-          <div class="form-actions mt-4">
-            <button type="submit" class="btn btn-primary" [disabled]="loading">
-              <i class="bi" [class.bi-save]="!loading" [class.bi-hourglass-split]="loading"></i>
-              {{ loading ? 'Saving...' : (isEditMode ? 'Update' : 'Save') }}
-            </button>
-            <button type="button" class="btn btn-secondary ms-2" (click)="cancel()">
-              <i class="bi bi-x-circle"></i> Cancel
-            </button>
-          </div>
         </form>
-      </div>
-
-      <!-- Filter Bar -->
-      <div class="filter-bar" *ngIf="!showForm">
-        <div class="filter-input-group">
-          <i class="bi bi-search"></i>
-          <input 
-            type="text" 
-            class="filter-input" 
-            placeholder="Search by Account Code or Name..." 
-            [(ngModel)]="searchTerm"
-            (input)="applyFilter()">
-          <button *ngIf="searchTerm" class="filter-clear" (click)="searchTerm=''; applyFilter()">
-            <i class="bi bi-x-circle-fill"></i>
-          </button>
-        </div>
-        <span class="filter-count" *ngIf="filteredAccounts.length !== accounts.length">
-          Showing {{ filteredAccounts.length }} of {{ accounts.length }} records
-        </span>
-      </div>
-
-      <!-- Table Section -->
-      <div class="table-responsive">
-        <div *ngIf="loading && !showForm" class="text-center py-5">
-          <div class="spinner-modern"></div>
-          <p class="text-muted mt-3">Loading accounts...</p>
-        </div>
-        
-        <!-- Desktop Table View -->
-        <table class="table-modern desktop-view" *ngIf="!loading">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Account Name</th>
-              <th>Group</th>
-              <th>Contact</th>
-              <th>GSTIN</th>
-              <th style="text-align: center;">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let account of filteredAccounts; let i = index"
-                [class.selected-row]="selectedRowId === account.AccountID"
-                (click)="selectRow(account.AccountID!)">
-              <td>{{ i + 1 }}</td>
-              <td><strong>{{ account.AccountName }}</strong></td>
-              <td><span class="badge badge-type">{{ account.GroupName }}</span></td>
-              <td>
-                <span *ngIf="account.Phone" class="d-block small">
-                  <i class="bi bi-telephone"></i> {{ account.Phone }}
-                </span>
-                <span *ngIf="account.Mobile" class="d-block small">
-                  <i class="bi bi-phone"></i> {{ account.Mobile }}
-                </span>
-              </td>
-              <td>{{ account.GSTIN || '-' }}</td>
-              <td style="text-align: center;" (click)="$event.stopPropagation()">
-                <button class="btn-action btn-edit" (click)="editAccount(account)" title="Edit">
-                  <i class="bi bi-pencil-fill"></i>
-                </button>
-                <button class="btn-action btn-delete" (click)="deleteAccount(account.AccountID!)" title="Delete">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
-              </td>
-            </tr>
-            <tr *ngIf="filteredAccounts.length === 0">
-              <td colspan="6" class="text-center py-3">
-                <i class="bi bi-inbox" style="font-size: 2rem; color: #a0aec0;"></i>
-                <p class="text-muted mt-2">No accounts found. Click "Add New Account" to create one.</p>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <!-- Mobile Card View -->
-        <div class="mobile-cards" *ngIf="!loading">
-          <div *ngIf="filteredAccounts.length === 0" class="text-center py-5">
-            <i class="bi bi-inbox" style="font-size: 2rem; color: #a0aec0;"></i>
-            <p class="text-muted mt-2">No accounts found.</p>
-          </div>
-          <div class="group-card" *ngFor="let account of filteredAccounts; let i = index"
-               [class.selected-card]="selectedRowId === account.AccountID"
-               (click)="selectRow(account.AccountID!)">
-            <div class="card-header-row">
-              <span class="card-index">#{{ i + 1 }}</span>
-              <span class="card-code"><strong>{{ account.AccountCode }}</strong></span>
-              <div class="card-actions" (click)="$event.stopPropagation()">
-                <button class="btn-action btn-edit" (click)="editAccount(account)" title="Edit">
-                  <i class="bi bi-pencil-fill"></i>
-                </button>
-                <button class="btn-action btn-delete" (click)="deleteAccount(account.AccountID!)" title="Delete">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
-              </div>
-            </div>
-            <div class="card-body-row">
-              <div class="card-field">
-                <span class="field-label">Account Name</span>
-                <span class="field-value">{{ account.AccountName }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Group</span>
-                <span class="field-value"><span class="badge badge-type">{{ account.GroupName }}</span></span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Opening Balance</span>
-                <span class="field-value fw-bold">{{ account.OpeningBalance | number:'1.2-2' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Type</span>
-                <span class="field-value">
-                  <span class="badge" [class.badge-credit]="account.BalanceType === 'Cr'"
-                                     [class.badge-debit]="account.BalanceType === 'Dr'">
-                    {{ account.BalanceType }}
-                  </span>
-                </span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Mobile</span>
-                <span class="field-value">{{ account.Mobile || '-' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Email</span>
-                <span class="field-value">{{ account.Email || '-' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">GSTIN</span>
-                <span class="field-value">{{ account.GSTIN || '-' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Status</span>
-                <span class="field-value">
-                  <span class="badge" [class.badge-active]="account.IsActive"
-                                     [class.badge-inactive]="!account.IsActive">
-                    <span class="status-dot" [class.active]="account.IsActive" [class.inactive]="!account.IsActive"></span>
-                    {{ account.IsActive ? 'Active' : 'Inactive' }}
-                  </span>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   </div>

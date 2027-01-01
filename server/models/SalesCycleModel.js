@@ -1,0 +1,888 @@
+const { getPool } = require('../config/database');
+const VoucherModel = require('./VoucherModel');
+const { adjustBatchStock } = require('./BatchStockHelper');
+const { computeLineErp, computeHeaderErpTotals, persistHeaderErp, persistLineErp, saveCharges, getCharges, deleteCharges } = require('./ErpCalcHelper');
+const { buildPostingLines } = require('./AccountPostingHelper');
+
+function calcItems(items, qtyKey = 'Quantity') {
+    if (!Array.isArray(items) || items.length === 0) {
+        throw new Error('At least one product line item is required.');
+    }
+    let subTotal = 0;
+    let totalTax = 0;
+    const normalized = items.map((it, idx) => {
+        const qty = Number(it[qtyKey] ?? it.Quantity ?? 0);
+        const rate = Number(it.Rate || 0);
+        const discPct = Number(it.DiscountPercent || 0);
+        const taxPct = Number(it.TaxPercent || 0);
+        if (!it.ProductID) throw new Error(`Item ${idx + 1}: Product is required.`);
+        if (qty <= 0) throw new Error(`Item ${idx + 1}: Quantity must be greater than 0.`);
+
+        const gross = qty * rate;
+        const taxable = gross - gross * (discPct / 100);
+        const taxAmt = Number((taxable * (taxPct / 100)).toFixed(2));
+        const lineTotal = Number((taxable + taxAmt).toFixed(2));
+        subTotal += taxable;
+        totalTax += taxAmt;
+        return {
+            LineNo: idx + 1,
+            ProductID: Number(it.ProductID),
+            UnitID: it.UnitID ? Number(it.UnitID) : null,
+            SourceSOID: it.SourceSOID ? Number(it.SourceSOID) : null,
+            SourceSOItemID: it.SourceSOItemID ? Number(it.SourceSOItemID) : null,
+            SourceChallanID: it.SourceChallanID ? Number(it.SourceChallanID) : null,
+            SourceChallanItemID: it.SourceChallanItemID ? Number(it.SourceChallanItemID) : null,
+            SourceSaleItemID: it.SourceSaleItemID ? Number(it.SourceSaleItemID) : null,
+            BatchNo: (it.BatchNo || '').toString().trim() || null,
+            MfgDate: it.MfgDate || null,
+            ExpiryDate: it.ExpiryDate || null,
+            Qty: qty,
+            Rate: rate,
+            DiscountPercent: discPct,
+            TaxPercent: taxPct,
+            TaxAmount: taxAmt,
+            LineTotal: lineTotal
+        };
+    });
+    return { normalized, subTotal: Number(subTotal.toFixed(2)), totalTax: Number(totalTax.toFixed(2)) };
+}
+
+async function recalcSOStatus(client, soId) {
+    if (!soId) return;
+    const res = await client.query(`
+        SELECT
+            COALESCE(SUM("DeliveredQty" + "BilledQty"), 0) AS done_total,
+            BOOL_AND(("DeliveredQty" + "BilledQty") >= "OrderedQty") AS all_done
+        FROM "SalesOrderItems" WHERE "SOID" = $1
+    `, [soId]);
+    const r = res.rows[0];
+    const status = Number(r.done_total) > 0 ? (r.all_done ? 'Completed' : 'Partial') : 'Pending';
+    await client.query(`UPDATE "SalesOrders" SET "Status" = $2, "ModifiedDate" = NOW() WHERE "SOID" = $1`, [soId, status]);
+}
+
+async function recalcChallanStatus(client, challanId) {
+    if (!challanId) return;
+    const res = await client.query(`
+        SELECT
+            COALESCE(SUM("InvoicedQty"), 0) AS inv_total,
+            BOOL_AND("InvoicedQty" >= "DeliveredQty") AS all_done
+        FROM "DeliveryChallanItems" WHERE "ChallanID" = $1
+    `, [challanId]);
+    const r = res.rows[0];
+    const status = Number(r.inv_total) > 0 ? (r.all_done ? 'Completed' : 'Partial') : 'Pending';
+    await client.query(`UPDATE "DeliveryChallans" SET "Status" = $2, "ModifiedDate" = NOW() WHERE "ChallanID" = $1`, [challanId, status]);
+}
+
+class SalesCycleModel {
+    // =========================================================================
+    // 1. SALES ORDERS
+    // =========================================================================
+    static async getNextSONo() {
+        const year = new Date().getFullYear();
+        const res = await getPool().query(`SELECT COUNT(*) AS cnt FROM "SalesOrders"`);
+        return `SO-${year}-${String((res.rows[0].cnt || 0) + 1).padStart(4, '0')}`;
+    }
+
+    static async getSOs() {
+        const res = await getPool().query(`
+            SELECT so.*,
+                   ai."AccountName" AS "CustomerName",
+                   (SELECT COUNT(*) FROM "SalesOrderItems" i WHERE i."SOID" = so."SOID") AS "ItemCount",
+                   (SELECT COALESCE(SUM(GREATEST(0, i."OrderedQty" - i."DeliveredQty" - i."BilledQty")), 0)
+                    FROM "SalesOrderItems" i WHERE i."SOID" = so."SOID") AS "PendingQty"
+            FROM "SalesOrders" so
+            INNER JOIN "AccountInfo" ai ON so."CustomerAccountID" = ai."AccountID"
+            ORDER BY so."SODate" DESC, so."SOID" DESC
+        `);
+        return res.rows;
+    }
+
+    static async getSOById(id) {
+        const pool = getPool();
+        const hRes = await pool.query(`
+            SELECT so.*, ai."AccountName" AS "CustomerName", ai."AccountCode" AS "CustomerCode"
+            FROM "SalesOrders" so
+            INNER JOIN "AccountInfo" ai ON so."CustomerAccountID" = ai."AccountID"
+            WHERE so."SOID" = $1
+        `, [id]);
+        if (hRes.rows.length === 0) return null;
+        const iRes = await pool.query(`
+            SELECT i.*, pr."ProductCode", pr."ProductName", u."UnitCode",
+                   GREATEST(0, i."OrderedQty" - i."DeliveredQty" - i."BilledQty") AS "PendingQty"
+            FROM "SalesOrderItems" i
+            INNER JOIN "Products" pr ON i."ProductID" = pr."ProductID"
+            LEFT JOIN "Units" u ON i."UnitID" = u."UnitID"
+            WHERE i."SOID" = $1 ORDER BY i."LineNo", i."SOItemID"
+        `, [id]);
+        return { ...hRes.rows[0], items: iRes.rows, charges: await getCharges('SalesOrder', id) };
+    }
+
+    static async getPendingSOItems(customerId = null) {
+        const params = [];
+        let custCond = '';
+        if (customerId) { params.push(Number(customerId)); custCond = `AND so."CustomerAccountID" = $1`; }
+        const res = await getPool().query(`
+            SELECT
+                so."SOID", so."SONo", so."SODate", so."CustomerAccountID",
+                ai."AccountName" AS "CustomerName",
+                i."SOItemID", i."ProductID", pr."ProductCode", pr."ProductName",
+                i."UnitID", u."UnitCode",
+                i."OrderedQty", i."DeliveredQty", i."BilledQty",
+                GREATEST(0, i."OrderedQty" - i."DeliveredQty" - i."BilledQty") AS "PendingQty",
+                i."Rate", i."DiscountPercent", i."TaxPercent"
+            FROM "SalesOrderItems" i
+            INNER JOIN "SalesOrders" so ON i."SOID" = so."SOID"
+            INNER JOIN "AccountInfo" ai ON so."CustomerAccountID" = ai."AccountID"
+            INNER JOIN "Products" pr ON i."ProductID" = pr."ProductID"
+            LEFT JOIN "Units" u ON i."UnitID" = u."UnitID"
+            WHERE so."Status" IN ('Pending', 'Partial')
+              AND (i."OrderedQty" - i."DeliveredQty" - i."BilledQty") > 0
+              ${custCond}
+            ORDER BY so."SODate" DESC, so."SOID" DESC, i."LineNo"
+        `, params);
+        return res.rows;
+    }
+
+    static async createSO(data) {
+        if (!data.CustomerAccountID) throw new Error('Customer account is required.');
+        const { normalized } = calcItems(data.items, 'OrderedQty');
+        const partyType = data.PartyType || 'Local';
+        const erpLines = data.items.map((it) => computeLineErp(it, Number(it.OrderedQty ?? it.Quantity ?? 0), partyType));
+        const totals = computeHeaderErpTotals(data, erpLines, data.charges || []);
+        const soNo = data.SONo?.trim() || await this.getNextSONo();
+
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const hRes = await client.query(`
+                INSERT INTO "SalesOrders" (
+                    "SONo", "SODate", "ExpectedDate", "CustomerAccountID",
+                    "FirmID", "BranchID", "FinancialYearID",
+                    "SubTotal", "DiscountAmount", "TaxAmount", "NetAmount",
+                    "Status", "Remarks", "CreatedBy"
+                )
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'Pending',$12,$13)
+                RETURNING "SOID"
+            `, [
+                soNo, data.SODate, data.ExpectedDate || null, Number(data.CustomerAccountID),
+                data.FirmID || null, data.BranchID || null, data.FinancialYearID || null,
+                totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, totals.netAmount, data.Remarks || '', data.CreatedBy || 'Admin'
+            ]);
+            const soId = hRes.rows[0].SOID;
+            await persistHeaderErp(client, 'SalesOrders', 'SOID', soId, data, totals);
+            await saveCharges(client, 'SalesOrder', soId, totals.normCharges);
+            for (let idx = 0; idx < normalized.length; idx++) {
+                const item = normalized[idx];
+                const iRes = await client.query(`
+                    INSERT INTO "SalesOrderItems" (
+                        "SOID", "LineNo", "ProductID", "UnitID", "OrderedQty",
+                        "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
+                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING "SOItemID"
+                `, [soId, item.LineNo, item.ProductID, item.UnitID, item.Qty, item.Rate, item.DiscountPercent, item.TaxPercent, erpLines[idx].TaxAmount, erpLines[idx].LineTotal]);
+                await persistLineErp(client, 'SalesOrderItems', 'SOItemID', iRes.rows[0].SOItemID, erpLines[idx]);
+            }
+            await client.query('COMMIT');
+            return await this.getSOById(soId);
+        } catch (err) {
+            await client.query('ROLLBACK'); throw err;
+        } finally { client.release(); }
+    }
+
+    static async deleteSO(id) {
+        const res = await getPool().query(`SELECT "DeliveredQty", "BilledQty" FROM "SalesOrderItems" WHERE "SOID" = $1`, [id]);
+        if (res.rows.length === 0) return false;
+        if (res.rows.some(r => Number(r.DeliveredQty) > 0 || Number(r.BilledQty) > 0)) {
+            throw new Error('Cannot delete SO because some items are already delivered (Challan) or billed (Sales Invoice).');
+        }
+        await getPool().query(`DELETE FROM "SalesOrders" WHERE "SOID" = $1`, [id]);
+        return true;
+    }
+
+    // =========================================================================
+    // 2. DELIVERY CHALLANS / DC (Batch/Expiry + Reduces Stock)
+    // =========================================================================
+    static async getNextChallanNo() {
+        const year = new Date().getFullYear();
+        const res = await getPool().query(`SELECT COUNT(*) AS cnt FROM "DeliveryChallans"`);
+        return `DC-${year}-${String((res.rows[0].cnt || 0) + 1).padStart(4, '0')}`;
+    }
+
+    static async getChallans() {
+        const res = await getPool().query(`
+            SELECT dc.*,
+                   ai."AccountName" AS "CustomerName",
+                   (SELECT COUNT(*) FROM "DeliveryChallanItems" i WHERE i."ChallanID" = dc."ChallanID") AS "ItemCount",
+                   (SELECT COALESCE(SUM(GREATEST(0, i."DeliveredQty" - i."InvoicedQty")), 0)
+                    FROM "DeliveryChallanItems" i WHERE i."ChallanID" = dc."ChallanID") AS "PendingInvoiceQty"
+            FROM "DeliveryChallans" dc
+            INNER JOIN "AccountInfo" ai ON dc."CustomerAccountID" = ai."AccountID"
+            ORDER BY dc."ChallanDate" DESC, dc."ChallanID" DESC
+        `);
+        return res.rows;
+    }
+
+    static async getChallanById(id) {
+        const pool = getPool();
+        const hRes = await pool.query(`
+            SELECT dc.*, ai."AccountName" AS "CustomerName", ai."AccountCode" AS "CustomerCode"
+            FROM "DeliveryChallans" dc
+            INNER JOIN "AccountInfo" ai ON dc."CustomerAccountID" = ai."AccountID"
+            WHERE dc."ChallanID" = $1
+        `, [id]);
+        if (hRes.rows.length === 0) return null;
+        const iRes = await pool.query(`
+            SELECT i.*, pr."ProductCode", pr."ProductName", u."UnitCode",
+                   GREATEST(0, i."DeliveredQty" - i."InvoicedQty") AS "PendingInvoiceQty"
+            FROM "DeliveryChallanItems" i
+            INNER JOIN "Products" pr ON i."ProductID" = pr."ProductID"
+            LEFT JOIN "Units" u ON i."UnitID" = u."UnitID"
+            WHERE i."ChallanID" = $1 ORDER BY i."LineNo", i."ChallanItemID"
+        `, [id]);
+        return { ...hRes.rows[0], items: iRes.rows, charges: await getCharges('DeliveryChallan', id) };
+    }
+
+    static async getPendingChallanItems(customerId = null) {
+        const params = [];
+        let custCond = '';
+        if (customerId) { params.push(Number(customerId)); custCond = `AND dc."CustomerAccountID" = $1`; }
+        const res = await getPool().query(`
+            SELECT
+                dc."ChallanID", dc."ChallanNo", dc."ChallanDate", dc."CustomerAccountID",
+                ai."AccountName" AS "CustomerName", dc."RefSONo",
+                i."ChallanItemID", i."ProductID", pr."ProductCode", pr."ProductName",
+                i."UnitID", u."UnitCode", i."SourceSOID", i."SourceSOItemID",
+                i."BatchNo", i."MfgDate", i."ExpiryDate",
+                i."DeliveredQty", i."InvoicedQty",
+                GREATEST(0, i."DeliveredQty" - i."InvoicedQty") AS "PendingQty",
+                i."Rate", i."DiscountPercent", i."TaxPercent"
+            FROM "DeliveryChallanItems" i
+            INNER JOIN "DeliveryChallans" dc ON i."ChallanID" = dc."ChallanID"
+            INNER JOIN "AccountInfo" ai ON dc."CustomerAccountID" = ai."AccountID"
+            INNER JOIN "Products" pr ON i."ProductID" = pr."ProductID"
+            LEFT JOIN "Units" u ON i."UnitID" = u."UnitID"
+            WHERE dc."Status" IN ('Pending', 'Partial')
+              AND (i."DeliveredQty" - i."InvoicedQty") > 0
+              ${custCond}
+            ORDER BY dc."ChallanDate" DESC, dc."ChallanID" DESC, i."LineNo"
+        `, params);
+        return res.rows;
+    }
+
+    static async createChallan(data) {
+        if (!data.CustomerAccountID) throw new Error('Customer account is required.');
+        const { normalized } = calcItems(data.items, 'DeliveredQty');
+        const partyType = data.PartyType || 'Local';
+        const erpLines = data.items.map((it) => computeLineErp(it, Number(it.DeliveredQty ?? it.Quantity ?? 0), partyType));
+        const totals = computeHeaderErpTotals(data, erpLines, data.charges || []);
+        const challanNo = data.ChallanNo?.trim() || await this.getNextChallanNo();
+
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const hRes = await client.query(`
+                INSERT INTO "DeliveryChallans" (
+                    "ChallanNo", "ChallanDate", "CustomerAccountID",
+                    "FirmID", "BranchID", "FinancialYearID",
+                    "RefSOID", "RefSONo", "VehicleNo", "TransporterName", "LRNo",
+                    "SubTotal", "DiscountAmount", "TaxAmount", "NetAmount",
+                    "Status", "Remarks", "CreatedBy"
+                )
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'Pending',$16,$17)
+                RETURNING "ChallanID"
+            `, [
+                challanNo, data.ChallanDate, Number(data.CustomerAccountID),
+                data.FirmID || null, data.BranchID || null, data.FinancialYearID || null,
+                data.RefSOID ? Number(data.RefSOID) : null, data.RefSONo || '',
+                data.VehicleNo || '', data.TransporterName || '', data.LRNo || '',
+                totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, totals.netAmount, data.Remarks || '', data.CreatedBy || 'Admin'
+            ]);
+            const challanId = hRes.rows[0].ChallanID;
+            await persistHeaderErp(client, 'DeliveryChallans', 'ChallanID', challanId, data, totals);
+            await saveCharges(client, 'DeliveryChallan', challanId, totals.normCharges);
+            const touchedSOs = new Set();
+
+            for (let idx = 0; idx < normalized.length; idx++) {
+                const item = normalized[idx];
+                const iRes = await client.query(`
+                    INSERT INTO "DeliveryChallanItems" (
+                        "ChallanID", "LineNo", "ProductID", "UnitID",
+                        "SourceSOID", "SourceSOItemID", "BatchNo", "MfgDate", "ExpiryDate",
+                        "DeliveredQty", "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
+                    )
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+                    RETURNING "ChallanItemID"
+                `, [
+                    challanId, item.LineNo, item.ProductID, item.UnitID,
+                    item.SourceSOID, item.SourceSOItemID, item.BatchNo, item.MfgDate, item.ExpiryDate,
+                    item.Qty, item.Rate, item.DiscountPercent, item.TaxPercent, erpLines[idx].TaxAmount, erpLines[idx].LineTotal
+                ]);
+                await persistLineErp(client, 'DeliveryChallanItems', 'ChallanItemID', iRes.rows[0].ChallanItemID, erpLines[idx]);
+
+                // Reduce overall trading stock & batch stock on dispatch
+                await client.query(`
+                    UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2
+                `, [Math.round(item.Qty), item.ProductID]);
+                await adjustBatchStock(client, {
+                    ProductID: item.ProductID, BatchNo: item.BatchNo, MfgDate: item.MfgDate,
+                    ExpiryDate: item.ExpiryDate, UnitID: item.UnitID, Rate: item.Rate, QtyDelta: -item.Qty
+                });
+
+                if (item.SourceSOItemID) {
+                    const soUp = await client.query(`
+                        UPDATE "SalesOrderItems" SET "DeliveredQty" = "DeliveredQty" + $1
+                        WHERE "SOItemID" = $2 RETURNING "SOID"
+                    `, [item.Qty, item.SourceSOItemID]);
+                    if (soUp.rows[0]?.SOID) touchedSOs.add(soUp.rows[0].SOID);
+                }
+            }
+            for (const soId of touchedSOs) await recalcSOStatus(client, soId);
+            await client.query('COMMIT');
+            return await this.getChallanById(challanId);
+        } catch (err) {
+            await client.query('ROLLBACK'); throw err;
+        } finally { client.release(); }
+    }
+
+    static async deleteChallan(id) {
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const items = await client.query(`
+                SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate",
+                       "DeliveredQty", "InvoicedQty", "SourceSOItemID"
+                FROM "DeliveryChallanItems" WHERE "ChallanID" = $1
+            `, [id]);
+            if (items.rows.length === 0) { await client.query('ROLLBACK'); return false; }
+            if (items.rows.some(it => Number(it.InvoicedQty) > 0)) {
+                throw new Error('Cannot delete Delivery Challan because some items are already linked to a Sales Invoice.');
+            }
+            const touchedSOs = new Set();
+            for (const it of items.rows) {
+                await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(it.DeliveredQty), it.ProductID]);
+                await adjustBatchStock(client, {
+                    ProductID: it.ProductID, BatchNo: it.BatchNo, MfgDate: it.MfgDate,
+                    ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: Number(it.DeliveredQty)
+                });
+                if (it.SourceSOItemID) {
+                    const soUp = await client.query(`
+                        UPDATE "SalesOrderItems" SET "DeliveredQty" = GREATEST(0, "DeliveredQty" - $1)
+                        WHERE "SOItemID" = $2 RETURNING "SOID"
+                    `, [it.DeliveredQty, it.SourceSOItemID]);
+                    if (soUp.rows[0]?.SOID) touchedSOs.add(soUp.rows[0].SOID);
+                }
+            }
+            await client.query(`DELETE FROM "DeliveryChallans" WHERE "ChallanID" = $1`, [id]);
+            for (const soId of touchedSOs) await recalcSOStatus(client, soId);
+            await client.query('COMMIT');
+            return true;
+        } catch (err) {
+            await client.query('ROLLBACK'); throw err;
+        } finally { client.release(); }
+    }
+
+    // =========================================================================
+    // 3. SALES INVOICES (Direct / SO / DC ref + Batch/Expiry + Auto Voucher)
+    // =========================================================================
+    static async getNextInvoiceNo() {
+        const year = new Date().getFullYear();
+        const res = await getPool().query(`SELECT COUNT(*) AS cnt FROM "SalesInvoices"`);
+        return `SINV-${year}-${String((res.rows[0].cnt || 0) + 1).padStart(4, '0')}`;
+    }
+
+    static async getInvoices() {
+        const res = await getPool().query(`
+            SELECT s.*,
+                   ai."AccountName" AS "CustomerName",
+                   (SELECT COUNT(*) FROM "SalesInvoiceItems" i WHERE i."SaleID" = s."SaleID") AS "ItemCount"
+            FROM "SalesInvoices" s
+            INNER JOIN "AccountInfo" ai ON s."CustomerAccountID" = ai."AccountID"
+            ORDER BY s."InvoiceDate" DESC, s."SaleID" DESC
+        `);
+        return res.rows;
+    }
+
+    static async getInvoiceById(id) {
+        const pool = getPool();
+        const hRes = await pool.query(`
+            SELECT s.*, ai."AccountName" AS "CustomerName", ai."AccountCode" AS "CustomerCode"
+            FROM "SalesInvoices" s
+            INNER JOIN "AccountInfo" ai ON s."CustomerAccountID" = ai."AccountID"
+            WHERE s."SaleID" = $1
+        `, [id]);
+        if (hRes.rows.length === 0) return null;
+        const iRes = await pool.query(`
+            SELECT i.*, pr."ProductCode", pr."ProductName", u."UnitCode"
+            FROM "SalesInvoiceItems" i
+            INNER JOIN "Products" pr ON i."ProductID" = pr."ProductID"
+            LEFT JOIN "Units" u ON i."UnitID" = u."UnitID"
+            WHERE i."SaleID" = $1 ORDER BY i."LineNo", i."SaleItemID"
+        `, [id]);
+        return { ...hRes.rows[0], items: iRes.rows, charges: await getCharges('SalesInvoice', id) };
+    }
+
+    static async createInvoice(data) {
+        if (!data.CustomerAccountID) throw new Error('Customer account is required.');
+        const { normalized } = calcItems(data.items, 'Quantity');
+        const partyType = data.PartyType || 'Local';
+        const erpLines = data.items.map((it) => computeLineErp(it, Number(it.Quantity || 0), partyType));
+        const totals = computeHeaderErpTotals(data, erpLines, data.charges || []);
+        const netAmount = totals.netAmount;
+        const invoiceNo = data.InvoiceNo?.trim() || await this.getNextInvoiceNo();
+        const refType = data.RefType || (normalized.some(i => i.SourceChallanItemID) ? 'Challan' : (normalized.some(i => i.SourceSOItemID) ? 'SO' : 'Direct'));
+
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const hRes = await client.query(`
+                INSERT INTO "SalesInvoices" (
+                    "InvoiceNo", "InvoiceDate", "CustomerAccountID",
+                    "FirmID", "BranchID", "FinancialYearID",
+                    "RefType", "RefID", "RefNo",
+                    "SubTotal", "DiscountAmount", "TaxAmount", "RoundOff", "NetAmount",
+                    "PaymentMode", "Status", "Remarks", "CreatedBy"
+                )
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'Posted',$16,$17)
+                RETURNING "SaleID"
+            `, [
+                invoiceNo, data.InvoiceDate, Number(data.CustomerAccountID),
+                data.FirmID || null, data.BranchID || null, data.FinancialYearID || null,
+                refType, data.RefID ? Number(data.RefID) : null, data.RefNo || '',
+                totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, totals.roundOff, netAmount,
+                data.PaymentMode || 'Credit', data.Remarks || '', data.CreatedBy || 'Admin'
+            ]);
+            const saleId = hRes.rows[0].SaleID;
+            await persistHeaderErp(client, 'SalesInvoices', 'SaleID', saleId, data, totals);
+            await saveCharges(client, 'SalesInvoice', saleId, totals.normCharges);
+            const touchedSOs = new Set();
+            const touchedDCs = new Set();
+
+            for (let idx = 0; idx < normalized.length; idx++) {
+                const item = normalized[idx];
+                const iRes = await client.query(`
+                    INSERT INTO "SalesInvoiceItems" (
+                        "SaleID", "LineNo", "ProductID", "UnitID",
+                        "SourceSOID", "SourceSOItemID", "SourceChallanID", "SourceChallanItemID",
+                        "BatchNo", "MfgDate", "ExpiryDate",
+                        "Quantity", "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
+                    )
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+                    RETURNING "SaleItemID"
+                `, [
+                    saleId, item.LineNo, item.ProductID, item.UnitID,
+                    item.SourceSOID, item.SourceSOItemID, item.SourceChallanID, item.SourceChallanItemID,
+                    item.BatchNo, item.MfgDate, item.ExpiryDate,
+                    item.Qty, item.Rate, item.DiscountPercent, item.TaxPercent, erpLines[idx].TaxAmount, erpLines[idx].LineTotal
+                ]);
+                await persistLineErp(client, 'SalesInvoiceItems', 'SaleItemID', iRes.rows[0].SaleItemID, erpLines[idx]);
+
+                if (item.SourceChallanItemID) {
+                    // Stock was already reduced by Delivery Challan -> avoid double-deduction!
+                    const dcUp = await client.query(`
+                        UPDATE "DeliveryChallanItems" SET "InvoicedQty" = "InvoicedQty" + $1
+                        WHERE "ChallanItemID" = $2 RETURNING "ChallanID"
+                    `, [item.Qty, item.SourceChallanItemID]);
+                    if (dcUp.rows[0]?.ChallanID) touchedDCs.add(dcUp.rows[0].ChallanID);
+                } else {
+                    await client.query(`UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2`, [Math.round(item.Qty), item.ProductID]);
+                    await adjustBatchStock(client, {
+                        ProductID: item.ProductID, BatchNo: item.BatchNo, MfgDate: item.MfgDate,
+                        ExpiryDate: item.ExpiryDate, UnitID: item.UnitID, Rate: item.Rate, QtyDelta: -item.Qty
+                    });
+                    if (item.SourceSOItemID) {
+                        const soUp = await client.query(`
+                            UPDATE "SalesOrderItems" SET "BilledQty" = "BilledQty" + $1
+                            WHERE "SOItemID" = $2 RETURNING "SOID"
+                        `, [item.Qty, item.SourceSOItemID]);
+                        if (soUp.rows[0]?.SOID) touchedSOs.add(soUp.rows[0].SOID);
+                    }
+                }
+            }
+            for (const soId of touchedSOs) await recalcSOStatus(client, soId);
+            for (const dcId of touchedDCs) await recalcChallanStatus(client, dcId);
+
+            // Auto-post balanced double-entry Sales Voucher (Dr Customer, Cr Sales + GST + Charges + Round Off)
+            if (netAmount > 0) {
+                const lines = await buildPostingLines(client, {
+                    side: 'sales',
+                    docKind: 'invoice',
+                    docNo: invoiceNo,
+                    partyAccountId: Number(data.CustomerAccountID),
+                    rcm: data.RCM || 'NO',
+                    preferredMainAccountId: data.SalesAccountID ? Number(data.SalesAccountID) : null,
+                    totals
+                });
+                const voucher = await VoucherModel.create({
+                    VoucherNo: `SAL-${invoiceNo}`,
+                    VoucherDate: data.InvoiceDate,
+                    VoucherType: 'Sales',
+                    FirmID: data.FirmID || null,
+                    BranchID: data.BranchID || null,
+                    FinancialYearID: data.FinancialYearID || null,
+                    ReferenceNo: invoiceNo,
+                    Narration: `Auto-posted from Sales Invoice ${invoiceNo}${data.RefNo ? ' [Ref: ' + data.RefNo + ']' : ''}`,
+                    lines
+                }, client);
+                await client.query(`UPDATE "SalesInvoices" SET "VoucherID" = $1 WHERE "SaleID" = $2`, [voucher.VoucherID, saleId]);
+            }
+
+            await client.query('COMMIT');
+            return await this.getInvoiceById(saleId);
+        } catch (err) {
+            await client.query('ROLLBACK'); throw err;
+        } finally { client.release(); }
+    }
+
+    static async deleteInvoice(id) {
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const hRes = await client.query(`SELECT "VoucherID" FROM "SalesInvoices" WHERE "SaleID" = $1`, [id]);
+            if (hRes.rows.length === 0) { await client.query('ROLLBACK'); return false; }
+
+            const items = await client.query(`
+                SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate",
+                       "Quantity", "SourceSOItemID", "SourceChallanItemID"
+                FROM "SalesInvoiceItems" WHERE "SaleID" = $1
+            `, [id]);
+            const touchedSOs = new Set();
+            const touchedDCs = new Set();
+
+            for (const it of items.rows) {
+                if (it.SourceChallanItemID) {
+                    const dcUp = await client.query(`
+                        UPDATE "DeliveryChallanItems" SET "InvoicedQty" = GREATEST(0, "InvoicedQty" - $1)
+                        WHERE "ChallanItemID" = $2 RETURNING "ChallanID"
+                    `, [it.Quantity, it.SourceChallanItemID]);
+                    if (dcUp.rows[0]?.ChallanID) touchedDCs.add(dcUp.rows[0].ChallanID);
+                } else {
+                    await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(it.Quantity), it.ProductID]);
+                    await adjustBatchStock(client, {
+                        ProductID: it.ProductID, BatchNo: it.BatchNo, MfgDate: it.MfgDate,
+                        ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: Number(it.Quantity)
+                    });
+                    if (it.SourceSOItemID) {
+                        const soUp = await client.query(`
+                            UPDATE "SalesOrderItems" SET "BilledQty" = GREATEST(0, "BilledQty" - $1)
+                            WHERE "SOItemID" = $2 RETURNING "SOID"
+                        `, [it.Quantity, it.SourceSOItemID]);
+                        if (soUp.rows[0]?.SOID) touchedSOs.add(soUp.rows[0].SOID);
+                    }
+                }
+            }
+            await deleteCharges(client, 'SalesInvoice', id);
+            const voucherId = hRes.rows[0].VoucherID;
+            await client.query(`DELETE FROM "SalesInvoices" WHERE "SaleID" = $1`, [id]);
+            if (voucherId) await client.query(`DELETE FROM "Vouchers" WHERE "VoucherID" = $1`, [voucherId]);
+            for (const soId of touchedSOs) await recalcSOStatus(client, soId);
+            for (const dcId of touchedDCs) await recalcChallanStatus(client, dcId);
+            await client.query('COMMIT');
+            return true;
+        } catch (err) {
+            await client.query('ROLLBACK'); throw err;
+        } finally { client.release(); }
+    }
+
+    // =========================================================================
+    // 4. SALES RETURNS (Credit Note + Batch/Expiry + Increases Stock)
+    // =========================================================================
+    static async getNextReturnNo() {
+        const year = new Date().getFullYear();
+        const res = await getPool().query(`SELECT COUNT(*) AS cnt FROM "SalesReturns"`);
+        return `SRET-${year}-${String((res.rows[0].cnt || 0) + 1).padStart(4, '0')}`;
+    }
+
+    static async getReturns() {
+        const res = await getPool().query(`
+            SELECT r.*,
+                   ai."AccountName" AS "CustomerName",
+                   (SELECT COUNT(*) FROM "SalesReturnItems" i WHERE i."ReturnID" = r."ReturnID") AS "ItemCount"
+            FROM "SalesReturns" r
+            INNER JOIN "AccountInfo" ai ON r."CustomerAccountID" = ai."AccountID"
+            ORDER BY r."ReturnDate" DESC, r."ReturnID" DESC
+        `);
+        return res.rows;
+    }
+
+    static async getReturnById(id) {
+        const pool = getPool();
+        const hRes = await pool.query(`
+            SELECT r.*, ai."AccountName" AS "CustomerName", ai."AccountCode" AS "CustomerCode"
+            FROM "SalesReturns" r
+            INNER JOIN "AccountInfo" ai ON r."CustomerAccountID" = ai."AccountID"
+            WHERE r."ReturnID" = $1
+        `, [id]);
+        if (hRes.rows.length === 0) return null;
+        const iRes = await pool.query(`
+            SELECT i.*, pr."ProductCode", pr."ProductName", u."UnitCode"
+            FROM "SalesReturnItems" i
+            INNER JOIN "Products" pr ON i."ProductID" = pr."ProductID"
+            LEFT JOIN "Units" u ON i."UnitID" = u."UnitID"
+            WHERE i."ReturnID" = $1 ORDER BY i."LineNo", i."ReturnItemID"
+        `, [id]);
+        return { ...hRes.rows[0], items: iRes.rows, charges: await getCharges('SalesReturn', id) };
+    }
+
+    static async createReturn(data) {
+        if (!data.CustomerAccountID) throw new Error('Customer account is required.');
+        const { normalized } = calcItems(data.items, 'ReturnQty');
+        const partyType = data.PartyType || 'Local';
+        const erpLines = data.items.map((it) => computeLineErp(it, Number(it.ReturnQty ?? it.Quantity ?? 0), partyType));
+        const totals = computeHeaderErpTotals(data, erpLines, data.charges || []);
+        const netAmount = totals.netAmount;
+        const returnNo = data.ReturnNo?.trim() || await this.getNextReturnNo();
+
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const hRes = await client.query(`
+                INSERT INTO "SalesReturns" (
+                    "ReturnNo", "ReturnDate", "CustomerAccountID",
+                    "FirmID", "BranchID", "FinancialYearID",
+                    "SourceSaleID", "SourceInvoiceNo", "Reason",
+                    "SubTotal", "DiscountAmount", "TaxAmount", "NetAmount",
+                    "Status", "Remarks", "CreatedBy"
+                )
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'Posted',$14,$15)
+                RETURNING "ReturnID"
+            `, [
+                returnNo, data.ReturnDate, Number(data.CustomerAccountID),
+                data.FirmID || null, data.BranchID || null, data.FinancialYearID || null,
+                data.SourceSaleID ? Number(data.SourceSaleID) : null,
+                data.SourceInvoiceNo || '', data.Reason || 'Damaged / Defective',
+                totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, netAmount, data.Remarks || '', data.CreatedBy || 'Admin'
+            ]);
+            const returnId = hRes.rows[0].ReturnID;
+            await persistHeaderErp(client, 'SalesReturns', 'ReturnID', returnId, data, totals);
+            await saveCharges(client, 'SalesReturn', returnId, totals.normCharges);
+            for (let idx = 0; idx < normalized.length; idx++) {
+                const item = normalized[idx];
+                const iRes = await client.query(`
+                    INSERT INTO "SalesReturnItems" (
+                        "ReturnID", "LineNo", "ProductID", "UnitID", "SourceSaleItemID",
+                        "BatchNo", "MfgDate", "ExpiryDate",
+                        "ReturnQty", "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
+                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+                    RETURNING "ReturnItemID"
+                `, [
+                    returnId, item.LineNo, item.ProductID, item.UnitID, item.SourceSaleItemID,
+                    item.BatchNo, item.MfgDate, item.ExpiryDate,
+                    item.Qty, item.Rate, item.DiscountPercent, item.TaxPercent, erpLines[idx].TaxAmount, erpLines[idx].LineTotal
+                ]);
+                await persistLineErp(client, 'SalesReturnItems', 'ReturnItemID', iRes.rows[0].ReturnItemID, erpLines[idx]);
+                await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(item.Qty), item.ProductID]);
+                await adjustBatchStock(client, {
+                    ProductID: item.ProductID, BatchNo: item.BatchNo, MfgDate: item.MfgDate,
+                    ExpiryDate: item.ExpiryDate, UnitID: item.UnitID, Rate: item.Rate, QtyDelta: item.Qty
+                });
+            }
+
+            // Auto-post balanced Credit Note voucher (Dr Sales Debit Note + GST + Charges + Round Off, Cr Customer)
+            if (netAmount > 0) {
+                const lines = await buildPostingLines(client, {
+                    side: 'sales',
+                    docKind: 'return',
+                    docNo: returnNo,
+                    partyAccountId: Number(data.CustomerAccountID),
+                    rcm: data.RCM || 'NO',
+                    preferredMainAccountId: data.SalesAccountID ? Number(data.SalesAccountID) : null,
+                    totals
+                });
+                const voucher = await VoucherModel.create({
+                    VoucherNo: `CN-${returnNo}`,
+                    VoucherDate: data.ReturnDate,
+                    VoucherType: 'SalesReturn',
+                    FirmID: data.FirmID || null,
+                    BranchID: data.BranchID || null,
+                    FinancialYearID: data.FinancialYearID || null,
+                    ReferenceNo: returnNo,
+                    Narration: `Sales Return / Credit Note ${returnNo}${data.SourceInvoiceNo ? ' (Inv ' + data.SourceInvoiceNo + ')' : ''}`,
+                    lines
+                }, client);
+                await client.query(`UPDATE "SalesReturns" SET "VoucherID" = $1 WHERE "ReturnID" = $2`, [voucher.VoucherID, returnId]);
+            }
+
+            await client.query('COMMIT');
+            return await this.getReturnById(returnId);
+        } catch (err) {
+            await client.query('ROLLBACK'); throw err;
+        } finally { client.release(); }
+    }
+
+    static async deleteReturn(id) {
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const hRes = await client.query(`SELECT "VoucherID" FROM "SalesReturns" WHERE "ReturnID" = $1`, [id]);
+            if (hRes.rows.length === 0) { await client.query('ROLLBACK'); return false; }
+            const items = await client.query(`SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate", "ReturnQty" FROM "SalesReturnItems" WHERE "ReturnID" = $1`, [id]);
+            for (const it of items.rows) {
+                await client.query(`UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2`, [Math.round(it.ReturnQty), it.ProductID]);
+                await adjustBatchStock(client, {
+                    ProductID: it.ProductID, BatchNo: it.BatchNo, MfgDate: it.MfgDate,
+                    ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: -Number(it.ReturnQty)
+                });
+            }
+            await deleteCharges(client, 'SalesReturn', id);
+            const voucherId = hRes.rows[0].VoucherID;
+            await client.query(`DELETE FROM "SalesReturns" WHERE "ReturnID" = $1`, [id]);
+            if (voucherId) await client.query(`DELETE FROM "Vouchers" WHERE "VoucherID" = $1`, [voucherId]);
+            await client.query('COMMIT');
+            return true;
+        } catch (err) {
+            await client.query('ROLLBACK'); throw err;
+        } finally { client.release(); }
+    }
+
+    // =========================================================================
+    // 5. OTHER SALES (NON-TRADING: Service, Asset Sale, Scrap, Commission)
+    // =========================================================================
+    static async getNextOtherBillNo() {
+        const year = new Date().getFullYear();
+        const res = await getPool().query(`SELECT COUNT(*) AS cnt FROM "OtherSales"`);
+        return `OSAL-${year}-${String((res.rows[0].cnt || 0) + 1).padStart(4, '0')}`;
+    }
+
+    static async getOtherSales() {
+        const res = await getPool().query(`
+            SELECT os.*,
+                   ai."AccountName" AS "CustomerName",
+                   (SELECT COUNT(*) FROM "OtherSaleItems" i WHERE i."OtherSaleID" = os."OtherSaleID") AS "ItemCount"
+            FROM "OtherSales" os
+            INNER JOIN "AccountInfo" ai ON os."CustomerAccountID" = ai."AccountID"
+            ORDER BY os."BillDate" DESC, os."OtherSaleID" DESC
+        `);
+        return res.rows;
+    }
+
+    static async getOtherSaleById(id) {
+        const pool = getPool();
+        const hRes = await pool.query(`
+            SELECT os.*, ai."AccountName" AS "CustomerName", ai."AccountCode" AS "CustomerCode"
+            FROM "OtherSales" os
+            INNER JOIN "AccountInfo" ai ON os."CustomerAccountID" = ai."AccountID"
+            WHERE os."OtherSaleID" = $1
+        `, [id]);
+        if (hRes.rows.length === 0) return null;
+        const iRes = await pool.query(`
+            SELECT i.*, ia."AccountCode" AS "IncomeAccountCode", ia."AccountName" AS "IncomeAccountName"
+            FROM "OtherSaleItems" i
+            INNER JOIN "AccountInfo" ia ON i."IncomeAccountID" = ia."AccountID"
+            WHERE i."OtherSaleID" = $1 ORDER BY i."LineNo", i."OtherItemID"
+        `, [id]);
+        const charges = await getCharges('OtherSale', id);
+        return { ...hRes.rows[0], items: iRes.rows, charges };
+    }
+
+    static async createOtherSale(data) {
+        if (!data.CustomerAccountID) throw new Error('Customer account is required.');
+        if (!Array.isArray(data.items) || data.items.length === 0) throw new Error('At least one service / income line is required.');
+
+        const partyType = data.PartyType || 'Local';
+        const normalized = data.items.map((it, idx) => {
+            if (!it.IncomeAccountID) throw new Error(`Line ${idx + 1}: Income / Asset Ledger Account is required.`);
+            const qty = Number(it.Quantity || 1);
+            if (qty <= 0) throw new Error(`Line ${idx + 1}: Quantity must be greater than 0.`);
+            const erp = computeLineErp(it, qty, partyType);
+            return {
+                LineNo: idx + 1,
+                IncomeAccountID: Number(it.IncomeAccountID),
+                Description: (it.Description || `${data.Category || 'Service'} Bill`).trim(),
+                HSNSAC: (it.HSNSAC || '').trim(),
+                Quantity: qty,
+                Rate: Number(it.Rate || 0),
+                DiscountPercent: Number(it.DiscPer === 'Pct' ? (it.DiscRate ?? it.DiscountPercent ?? 0) : (it.DiscountPercent || 0)),
+                TaxPercent: Number(it.TaxPercent || (erp.SGSTPercent + erp.CGSTPercent + erp.IGSTPercent) || 0),
+                TaxAmount: erp.TaxAmount,
+                LineTotal: erp.LineTotal,
+                erp
+            };
+        });
+        const totals = computeHeaderErpTotals(data, normalized.map(n => n.erp), data.charges || []);
+        const netAmount = totals.netAmount;
+        const billNo = data.BillNo?.trim() || await this.getNextOtherBillNo();
+
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const hRes = await client.query(`
+                INSERT INTO "OtherSales" (
+                    "BillNo", "BillDate", "CustomerAccountID",
+                    "FirmID", "BranchID", "FinancialYearID", "Category",
+                    "SubTotal", "DiscountAmount", "TaxAmount", "RoundOff", "NetAmount",
+                    "PaymentMode", "Status", "Remarks", "CreatedBy"
+                )
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'Posted',$14,$15)
+                RETURNING "OtherSaleID"
+            `, [
+                billNo, data.BillDate, Number(data.CustomerAccountID),
+                data.FirmID || null, data.BranchID || null, data.FinancialYearID || null,
+                data.Category || 'Service',
+                totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, totals.roundOff, netAmount,
+                data.PaymentMode || 'Credit', data.Remarks || '', data.CreatedBy || 'Admin'
+            ]);
+            const osId = hRes.rows[0].OtherSaleID;
+            await persistHeaderErp(client, 'OtherSales', 'OtherSaleID', osId, data, totals);
+            await saveCharges(client, 'OtherSale', osId, totals.normCharges);
+            for (const item of normalized) {
+                await client.query(`
+                    INSERT INTO "OtherSaleItems" (
+                        "OtherSaleID", "LineNo", "IncomeAccountID", "Description", "HSNSAC",
+                        "Quantity", "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
+                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+                `, [osId, item.LineNo, item.IncomeAccountID, item.Description, item.HSNSAC, item.Quantity, item.Rate, item.DiscountPercent, item.TaxPercent, item.TaxAmount, item.LineTotal]);
+            }
+
+            if (netAmount > 0) {
+                const lines = await buildPostingLines(client, {
+                    side: 'sales',
+                    docKind: 'other',
+                    docNo: billNo,
+                    partyAccountId: Number(data.CustomerAccountID),
+                    rcm: data.RCM || 'NO',
+                    mainAccountLines: normalized.map(it => ({
+                        AccountID: it.IncomeAccountID,
+                        TaxableAmount: it.erp.TaxableAmount,
+                        Narration: `${data.Category || 'Service'}: ${it.Description}`
+                    })),
+                    totals
+                });
+                const voucher = await VoucherModel.create({
+                    VoucherNo: `OSV-${billNo}`,
+                    VoucherDate: data.BillDate,
+                    VoucherType: 'Sales',
+                    FirmID: data.FirmID || null,
+                    BranchID: data.BranchID || null,
+                    FinancialYearID: data.FinancialYearID || null,
+                    ReferenceNo: billNo,
+                    Narration: `Other Sales (${data.Category || 'Service'}) ${billNo}`,
+                    lines
+                }, client);
+                await client.query(`UPDATE "OtherSales" SET "VoucherID" = $1 WHERE "OtherSaleID" = $2`, [voucher.VoucherID, osId]);
+            }
+
+            await client.query('COMMIT');
+            return await this.getOtherSaleById(osId);
+        } catch (err) {
+            await client.query('ROLLBACK'); throw err;
+        } finally { client.release(); }
+    }
+
+    static async deleteOtherSale(id) {
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const hRes = await client.query(`SELECT "VoucherID" FROM "OtherSales" WHERE "OtherSaleID" = $1`, [id]);
+            if (hRes.rows.length === 0) { await client.query('ROLLBACK'); return false; }
+            await deleteCharges(client, 'OtherSale', id);
+            const voucherId = hRes.rows[0].VoucherID;
+            await client.query(`DELETE FROM "OtherSales" WHERE "OtherSaleID" = $1`, [id]);
+            if (voucherId) await client.query(`DELETE FROM "Vouchers" WHERE "VoucherID" = $1`, [voucherId]);
+            await client.query('COMMIT');
+            return true;
+        } catch (err) {
+            await client.query('ROLLBACK'); throw err;
+        } finally { client.release(); }
+    }
+}
+
+module.exports = { SalesCycleModel, recalcSOStatus, recalcChallanStatus };

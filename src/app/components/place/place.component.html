@@ -13,50 +13,45 @@
   </div>
 
   <!-- Main Card -->
-  <div class="card-modern">
-    <div class="card-header">
-      <h4>
-        <i class="bi bi-pin-map"></i>
-        Place Master
-        <span class="badge-count">{{ filteredPlaces.length }} Records</span>
-      </h4>
-    </div>
 
-    <!-- Action Toolbar -->
-    <div class="action-toolbar">
-      <button class="btn-action-toolbar btn-add" (click)="toggleForm()" [disabled]="showForm" title="Add New Record">
-        <i class="bi bi-plus-circle-fill"></i> Add
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-edit" (click)="editSelected()" [disabled]="!selectedRowId || showForm" title="Edit Selected Record">
-        <i class="bi bi-pencil-fill"></i> Edit
-      </button>
-      <button class="btn-action-toolbar btn-delete" (click)="deleteSelected()" [disabled]="!selectedRowId || showForm" title="Delete Selected Record">
-        <i class="bi bi-trash-fill"></i> Delete
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-print" (click)="onPrint()" [disabled]="showForm" title="Print Record">
-        <i class="bi bi-printer-fill"></i> Print
-      </button>
-      <button class="btn-action-toolbar btn-attach" (click)="onAttach()" [disabled]="showForm" title="Attach File">
-        <i class="bi bi-paperclip"></i> Attach
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-confirm" (click)="onConfirm()" [disabled]="!selectedRowId || !showForm" title="Confirm Record">
-        <i class="bi bi-check-circle-fill"></i> Confirm
-      </button>
-      <button class="btn-action-toolbar btn-undo" (click)="onUndo()" [disabled]="!showForm" title="Undo Last Action">
-        <i class="bi bi-arrow-counterclockwise"></i> Undo
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-close" (click)="onClose()" title="Close Form">
-        <i class="bi bi-x-circle-fill"></i> Close
-      </button>
-    </div>
+  <!-- LIST VIEW (DSSERP Data Grid Style) -->
+  <app-dss-grid
+    *ngIf="!showForm"
+    title="Place Master"
+    [rows]="places"
+    [columns]="gridColumns"
+    idKey="PlaceID"
+    [loading]="loading"
+    [selectedId]="selectedRowId"
+    [showStatusFilter]="true"
+    statusKey="IsActive"
+    noticeTitle="Location mapping reminder"
+    noticeText="Verify Taluka, District, and Pincode for accurate address reporting."
+    (addNew)="startNewRecord()"
+    (editRow)="editPlace($event)"
+    (deleteRow)="deletePlace($event)"
+    (rowSelect)="selectRow($event.PlaceID)">
+  </app-dss-grid>
 
-    <div class="card-body">
-      <!-- Form Section -->
-      <div *ngIf="showForm" class="form-section">
+  <!-- NEW / EDIT FORM VIEW (DSSERP Entry Page Style) -->
+  <div *ngIf="showForm" class="dss-edit-page">
+    <app-dss-toolbar
+      title="Place Information"
+      [disableNew]="!isEditMode"
+      [showEdit]="false"
+      [showAttach]="true"
+      [saving]="loading"
+      [disableSave]="loading"
+      (newClick)="startNewRecord()"
+      (saveClick)="onSubmit()"
+      (undoClick)="onUndo()"
+      (printClick)="onPrint()"
+      (attachClick)="onAttach()"
+      (closeClick)="closeEditForm()">
+    </app-dss-toolbar>
+
+    <div class="dss-edit-body">
+      <div class="form-section">
         <h5>
           <i class="bi" [class.bi-pencil-square]="isEditMode" [class.bi-plus-circle]="!isEditMode"></i>
           {{ isEditMode ? 'Edit' : 'Add New' }} Place
@@ -135,168 +130,6 @@
             </div>
           </div>
         </form>
-      </div>
-
-      <!-- Filter Bar -->
-      <div class="filter-bar" *ngIf="!showForm">
-        <div class="filter-input-group">
-          <i class="bi bi-search"></i>
-          <input 
-            type="text" 
-            class="filter-input" 
-            placeholder="Search by Place Code or Name..." 
-            [(ngModel)]="searchTerm"
-            (input)="applyFilter()">
-          <button *ngIf="searchTerm" class="filter-clear" (click)="searchTerm=''; applyFilter()">
-            <i class="bi bi-x-circle-fill"></i>
-          </button>
-        </div>
-        <span class="filter-count" *ngIf="filteredPlaces.length !== places.length">
-          Showing {{ filteredPlaces.length }} of {{ places.length }} records
-        </span>
-      </div>
-
-      <!-- Table Section -->
-      <div class="table-responsive">
-        <div *ngIf="loading && !showForm" class="text-center py-5">
-          <div class="spinner-modern"></div>
-          <p class="text-muted mt-3">Loading places...</p>
-        </div>
-        
-        <!-- Desktop Table View -->
-        <table class="table-modern desktop-view" *ngIf="!loading">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Place Code</th>
-              <th>Place Name</th>
-              <th>Taluka</th>
-              <th>District</th>
-              <th>Pincode</th>
-              <th>Status</th>
-              <th>Confirmed</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let item of filteredPlaces; let i = index"
-                [class.selected-row]="selectedRowId === item.PlaceID"
-                (click)="selectRow(item.PlaceID)">
-              <td>{{ i + 1 }}</td>
-              <td><strong>{{ item.PlaceCode }}</strong></td>
-              <td>{{ item.PlaceName }}</td>
-              <td>
-                <span *ngIf="item.TalukaName; else noTaluka">
-                  {{ item.TalukaName }}
-                </span>
-                <ng-template #noTaluka>
-                  <span class="text-muted">-</span>
-                </ng-template>
-              </td>
-              <td>
-                <span *ngIf="item.DistrictName; else noDistrict">
-                  {{ item.DistrictName }}
-                </span>
-                <ng-template #noDistrict>
-                  <span class="text-muted">-</span>
-                </ng-template>
-              </td>
-              <td>{{ item.Pincode || '-' }}</td>
-              <td>
-                <span class="badge" [class.badge-active]="item.IsActive"
-                                   [class.badge-inactive]="!item.IsActive">
-                  <span class="status-dot" [class.active]="item.IsActive" [class.inactive]="!item.IsActive"></span>
-                  {{ item.IsActive ? 'Active' : 'Inactive' }}
-                </span>
-              </td>
-              <td>
-                <span class="badge" [class.badge-confirmed]="item.IsConfirmed"
-                                   [class.badge-pending]="!item.IsConfirmed">
-                  {{ item.IsConfirmed ? 'Confirmed' : 'Pending' }}
-                </span>
-              </td>
-              <td (click)="$event.stopPropagation()">
-                <button class="btn-action btn-edit" (click)="editPlace(item)" title="Edit">
-                  <i class="bi bi-pencil-fill"></i>
-                </button>
-                <button class="btn-action btn-delete" (click)="deletePlace(item)" title="Delete">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
-              </td>
-            </tr>
-            <tr *ngIf="filteredPlaces.length === 0">
-              <td colspan="9" class="text-center py-5">
-                <i class="bi bi-inbox" style="font-size: 2rem; color: #a0aec0;"></i>
-                <p class="text-muted mt-2">No places found. Click "Add" to create one.</p>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <!-- Mobile Card View -->
-        <div class="mobile-cards" *ngIf="!loading">
-          <div *ngIf="filteredPlaces.length === 0" class="text-center py-5">
-            <i class="bi bi-inbox" style="font-size: 2rem; color: #a0aec0;"></i>
-            <p class="text-muted mt-2">No places found.</p>
-          </div>
-          <div class="group-card" *ngFor="let item of filteredPlaces; let i = index"
-               [class.selected-card]="selectedRowId === item.PlaceID"
-               (click)="selectRow(item.PlaceID)">
-            <div class="card-header-row">
-              <span class="card-index">#{{ i + 1 }}</span>
-              <span class="card-code"><strong>{{ item.PlaceCode }}</strong></span>
-              <div class="card-actions" (click)="$event.stopPropagation()">
-                <button class="btn-action btn-edit" (click)="editPlace(item)" title="Edit">
-                  <i class="bi bi-pencil-fill"></i>
-                </button>
-                <button class="btn-action btn-delete" (click)="deletePlace(item)" title="Delete">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
-              </div>
-            </div>
-            <div class="card-body-row">
-              <div class="card-field">
-                <span class="field-label">Place Name</span>
-                <span class="field-value">{{ item.PlaceName }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Taluka</span>
-                <span class="field-value">{{ item.TalukaName || '-' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">District</span>
-                <span class="field-value">{{ item.DistrictName || '-' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Pincode</span>
-                <span class="field-value">{{ item.Pincode || '-' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Opening Balance</span>
-                <span class="field-value">{{ item.OpeningBalance | number:'1.2-2' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Status</span>
-                <span class="field-value">
-                  <span class="badge" [class.badge-active]="item.IsActive"
-                                     [class.badge-inactive]="!item.IsActive">
-                    <span class="status-dot" [class.active]="item.IsActive" [class.inactive]="!item.IsActive"></span>
-                    {{ item.IsActive ? 'Active' : 'Inactive' }}
-                  </span>
-                </span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Confirmed</span>
-                <span class="field-value">
-                  <span class="badge" [class.badge-confirmed]="item.IsConfirmed"
-                                     [class.badge-pending]="!item.IsConfirmed">
-                    {{ item.IsConfirmed ? 'Confirmed' : 'Pending' }}
-                  </span>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   </div>

@@ -1,178 +1,129 @@
-const { getPool, sql } = require('../config/database');
+const { getPool, toBool } = require('../config/database');
 
 class PlaceModel {
     static async getAll() {
-        try {
-            const pool = getPool();
-            const result = await pool.request().query(`
-                SELECT p.*, 
-                       t.TalukaName,
-                       t.TalukaCode,
-                       d.DistrictName,
-                       d.DistrictCode,
-                       d.StateID,
-                       s.StateName
-                FROM Places p
-                LEFT JOIN Talukas t ON p.TalukaID = t.TalukaID
-                LEFT JOIN Districts d ON t.DistrictID = d.DistrictID
-                LEFT JOIN States s ON d.StateID = s.StateID
-                WHERE p.IsActive = 1
-                ORDER BY p.PlaceCode
-            `);
-            return result.recordset;
-        } catch (err) {
-            throw err;
-        }
+        const pool = getPool();
+        const result = await pool.query(`
+            SELECT p.*,
+                   t."TalukaName",
+                   t."TalukaCode",
+                   d."DistrictName",
+                   d."DistrictCode",
+                   d."StateID",
+                   s."StateName"
+            FROM "Places" p
+            LEFT JOIN "Talukas" t ON p."TalukaID" = t."TalukaID"
+            LEFT JOIN "Districts" d ON t."DistrictID" = d."DistrictID"
+            LEFT JOIN "States" s ON d."StateID" = s."StateID"
+            WHERE p."IsActive" = TRUE
+            ORDER BY p."PlaceCode"
+        `);
+        return result.rows;
     }
 
     static async getById(id) {
-        try {
-            const pool = getPool();
-            const result = await pool.request()
-                .input('PlaceID', sql.Int, id)
-                .query(`
-                    SELECT p.*, 
-                           t.TalukaName, t.TalukaCode,
-                           d.DistrictName, d.DistrictCode
-                    FROM Places p
-                    LEFT JOIN Talukas t ON p.TalukaID = t.TalukaID
-                    LEFT JOIN Districts d ON p.DistrictID = d.DistrictID
-                    WHERE p.PlaceID = @PlaceID AND p.IsActive = 1
-                `);
-            return result.recordset[0];
-        } catch (err) {
-            throw err;
-        }
+        const pool = getPool();
+        const result = await pool.query(`
+            SELECT p.*,
+                   t."TalukaName", t."TalukaCode",
+                   d."DistrictName", d."DistrictCode"
+            FROM "Places" p
+            LEFT JOIN "Talukas" t ON p."TalukaID" = t."TalukaID"
+            LEFT JOIN "Districts" d ON p."DistrictID" = d."DistrictID"
+            WHERE p."PlaceID" = $1 AND p."IsActive" = TRUE
+        `, [id]);
+        return result.rows[0];
     }
 
     static async create(data) {
-        try {
-            const pool = getPool();
-            const result = await pool.request()
-                .input('PlaceCode', sql.NVarChar, data.PlaceCode)
-                .input('PlaceName', sql.NVarChar, data.PlaceName)
-                .input('TalukaID', sql.Int, data.TalukaID || null)
-                .input('DistrictID', sql.Int, data.DistrictID || null)
-                .input('Pincode', sql.NVarChar, data.Pincode || '')
-                .input('OpeningBalance', sql.Decimal, data.OpeningBalance || 0)
-                .input('IsActive', sql.Bit, data.IsActive !== undefined ? data.IsActive : 1)
-                .input('Remarks', sql.NVarChar, data.Remarks || '')
-                .query(`
-                    INSERT INTO Places (
-                        PlaceCode, PlaceName, TalukaID, DistrictID, Pincode, OpeningBalance, IsActive, Remarks
-                    )
-                    VALUES (
-                        @PlaceCode, @PlaceName, @TalukaID, @DistrictID, @Pincode, @OpeningBalance, @IsActive, @Remarks
-                    )
-                    SELECT SCOPE_IDENTITY() as PlaceID
-                `);
-            return result.recordset[0];
-        } catch (err) {
-            throw err;
-        }
+        const pool = getPool();
+        const result = await pool.query(`
+            INSERT INTO "Places" (
+                "PlaceCode", "PlaceName", "TalukaID", "DistrictID", "Pincode", "OpeningBalance", "IsActive", "Remarks"
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            RETURNING "PlaceID"
+        `, [
+            data.PlaceCode,
+            data.PlaceName,
+            data.TalukaID || null,
+            data.DistrictID || null,
+            data.Pincode || '',
+            data.OpeningBalance || 0,
+            toBool(data.IsActive, true),
+            data.Remarks || ''
+        ]);
+        return result.rows[0];
     }
 
     static async update(id, data) {
-        try {
-            const pool = getPool();
-            await pool.request()
-                .input('PlaceID', sql.Int, id)
-                .input('PlaceCode', sql.NVarChar, data.PlaceCode)
-                .input('PlaceName', sql.NVarChar, data.PlaceName)
-                .input('TalukaID', sql.Int, data.TalukaID || null)
-                .input('DistrictID', sql.Int, data.DistrictID || null)
-                .input('Pincode', sql.NVarChar, data.Pincode || '')
-                .input('OpeningBalance', sql.Decimal, data.OpeningBalance || 0)
-                .input('IsActive', sql.Bit, data.IsActive !== undefined ? data.IsActive : 1)
-                .input('Remarks', sql.NVarChar, data.Remarks || '')
-                .query(`
-                    UPDATE Places 
-                    SET PlaceCode = @PlaceCode,
-                        PlaceName = @PlaceName,
-                        TalukaID = @TalukaID,
-                        DistrictID = @DistrictID,
-                        Pincode = @Pincode,
-                        OpeningBalance = @OpeningBalance,
-                        IsActive = @IsActive,
-                        Remarks = @Remarks,
-                        ModifiedDate = GETDATE()
-                    WHERE PlaceID = @PlaceID
-                `);
-            return this.getById(id);
-        } catch (err) {
-            throw err;
-        }
+        const pool = getPool();
+        await pool.query(`
+            UPDATE "Places"
+            SET "PlaceCode" = $2,
+                "PlaceName" = $3,
+                "TalukaID" = $4,
+                "DistrictID" = $5,
+                "Pincode" = $6,
+                "OpeningBalance" = $7,
+                "IsActive" = $8,
+                "Remarks" = $9,
+                "ModifiedDate" = NOW()
+            WHERE "PlaceID" = $1
+        `, [
+            id,
+            data.PlaceCode,
+            data.PlaceName,
+            data.TalukaID || null,
+            data.DistrictID || null,
+            data.Pincode || '',
+            data.OpeningBalance || 0,
+            toBool(data.IsActive, true),
+            data.Remarks || ''
+        ]);
+        return this.getById(id);
     }
 
     static async delete(id) {
-        try {
-            const pool = getPool();
-            const result = await pool.request()
-                .input('PlaceID', sql.Int, id)
-                .query(`
-                    DELETE FROM Places 
-                    WHERE PlaceID = @PlaceID
-                `);
-            if (result.rowsAffected[0] === 0) {
-                throw new Error('Record not found or already deleted');
-            }
-            return true;
-        } catch (err) {
-            throw err;
+        const pool = getPool();
+        const result = await pool.query(`
+            DELETE FROM "Places"
+            WHERE "PlaceID" = $1
+        `, [id]);
+        if (result.rowCount === 0) {
+            throw new Error('Record not found or already deleted');
         }
+        return true;
     }
 
     static async confirm(id) {
-        try {
-            const pool = getPool();
-            const columnCheck = await pool.request().query(`
-                SELECT COUNT(*) as hasColumn FROM sys.columns 
-                WHERE Name = 'IsConfirmed' AND Object_ID = Object_ID('Places')
-            `);
-            
-            if (columnCheck.recordset[0].hasColumn > 0) {
-                await pool.request()
-                    .input('PlaceID', sql.Int, id)
-                    .query(`
-                        UPDATE Places 
-                        SET IsConfirmed = 1, ModifiedDate = GETDATE() 
-                        WHERE PlaceID = @PlaceID
-                    `);
-            } else {
-                await pool.request()
-                    .input('PlaceID', sql.Int, id)
-                    .query(`
-                        UPDATE Places 
-                        SET ModifiedDate = GETDATE() 
-                        WHERE PlaceID = @PlaceID
-                    `);
-            }
-            
-            const result = await pool.request()
-                .input('PlaceID', sql.Int, id)
-                .query(`
-                    SELECT * FROM Places WHERE PlaceID = @PlaceID AND IsActive = 1
-                `);
-            return result.recordset[0];
-        } catch (err) {
-            if (err.message.includes('Invalid column name')) {
-                const pool = getPool();
-                await pool.request()
-                    .input('PlaceID', sql.Int, id)
-                    .query(`
-                        UPDATE Places 
-                        SET ModifiedDate = GETDATE() 
-                        WHERE PlaceID = @PlaceID
-                    `);
-                const result = await pool.request()
-                    .input('PlaceID', sql.Int, id)
-                    .query(`
-                        SELECT * FROM Places WHERE PlaceID = @PlaceID AND IsActive = 1
-                    `);
-                return result.recordset[0];
-            }
-            throw err;
+        const pool = getPool();
+        const columnCheck = await pool.query(`
+            SELECT COUNT(*) AS "hasColumn"
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'Places'
+              AND column_name = 'IsConfirmed'
+        `);
+
+        if (columnCheck.rows[0].hasColumn > 0) {
+            await pool.query(`
+                UPDATE "Places"
+                SET "IsConfirmed" = TRUE, "ModifiedDate" = NOW()
+                WHERE "PlaceID" = $1
+            `, [id]);
+        } else {
+            await pool.query(`
+                UPDATE "Places"
+                SET "ModifiedDate" = NOW()
+                WHERE "PlaceID" = $1
+            `, [id]);
         }
+
+        const result = await pool.query(`
+            SELECT * FROM "Places" WHERE "PlaceID" = $1 AND "IsActive" = TRUE
+        `, [id]);
+        return result.rows[0];
     }
 }
 

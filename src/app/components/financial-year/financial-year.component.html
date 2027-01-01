@@ -13,50 +13,45 @@
   </div>
 
   <!-- Main Card -->
-  <div class="card-modern">
-    <div class="card-header">
-      <h4>
-        <i class="bi bi-calendar3"></i>
-        Financial Year Master
-        <span class="badge-count">{{ financialYears.length }} Records</span>
-      </h4>
-    </div>
 
-    <!-- Action Toolbar -->
-    <div class="action-toolbar">
-      <button class="btn-action-toolbar btn-add" (click)="toggleForm()" [disabled]="showForm" title="Add New Record">
-        <i class="bi bi-plus-circle-fill"></i> Add
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-edit" (click)="onEdit()" [disabled]="!selectedRowId || showForm" title="Edit Selected Record">
-        <i class="bi bi-pencil-fill"></i> Edit
-      </button>
-      <button class="btn-action-toolbar btn-delete" (click)="deleteSelected()" [disabled]="!selectedRowId || showForm" title="Delete Selected Record">
-        <i class="bi bi-trash-fill"></i> Delete
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-print" (click)="onPrint()" [disabled]="showForm" title="Print Record">
-        <i class="bi bi-printer-fill"></i> Print
-      </button>
-      <button class="btn-action-toolbar btn-attach" (click)="onAttach()" [disabled]="showForm" title="Attach File">
-        <i class="bi bi-paperclip"></i> Attach
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-confirm" (click)="onConfirm()" [disabled]="!selectedRowId || !showForm" title="Confirm Record">
-        <i class="bi bi-check-circle-fill"></i> Confirm
-      </button>
-      <button class="btn-action-toolbar btn-undo" (click)="onUndo()" [disabled]="!showForm" title="Undo Last Action">
-        <i class="bi bi-arrow-counterclockwise"></i> Undo
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-close" (click)="onClose()" title="Close Form">
-        <i class="bi bi-x-circle-fill"></i> Close
-      </button>
-    </div>
+  <!-- LIST VIEW (DSSERP Data Grid Style) -->
+  <app-dss-grid
+    *ngIf="!showForm"
+    title="Financial Year"
+    [rows]="financialYears"
+    [columns]="gridColumns"
+    idKey="FinancialYearID"
+    [loading]="loading"
+    [selectedId]="selectedRowId"
+    [showStatusFilter]="true"
+    statusKey="IsActive"
+    noticeTitle="Only one financial year can be marked current per firm"
+    noticeText="Setting a year as Current automatically unmarks any previously active financial year for that firm."
+    (addNew)="startNewRecord()"
+    (editRow)="editFinancialYear($event)"
+    (deleteRow)="deleteFinancialYear($event.FinancialYearID)"
+    (rowSelect)="selectRow($event.FinancialYearID)">
+  </app-dss-grid>
 
-    <div class="card-body">
-      <!-- Form Section -->
-      <div *ngIf="showForm" class="form-section">
+  <!-- NEW / EDIT FORM VIEW (DSSERP Entry Page Style) -->
+  <div *ngIf="showForm" class="dss-edit-page">
+    <app-dss-toolbar
+      title="Financial Year Information"
+      [disableNew]="!isEditMode"
+      [showEdit]="false"
+      [showAttach]="true"
+      [saving]="loading"
+      [disableSave]="loading"
+      (newClick)="startNewRecord()"
+      (saveClick)="onSubmit()"
+      (undoClick)="onUndo()"
+      (printClick)="onPrint()"
+      (attachClick)="onAttach()"
+      (closeClick)="closeEditForm()">
+    </app-dss-toolbar>
+
+    <div class="dss-edit-body">
+      <div class="form-section">
         <h5>
           <i class="bi" [class.bi-pencil-square]="isEditMode" [class.bi-plus-circle]="!isEditMode"></i>
           {{ isEditMode ? 'Edit' : 'Add New' }} Financial Year
@@ -147,160 +142,7 @@
             </div>
           </div>
           
-          <div class="form-actions mt-4">
-            <button type="submit" class="btn btn-primary" [disabled]="loading">
-              <i class="bi" [class.bi-save]="!loading" [class.bi-hourglass-split]="loading"></i>
-              {{ loading ? 'Saving...' : (isEditMode ? 'Update' : 'Save') }}
-            </button>
-            <button type="button" class="btn btn-secondary ms-2" (click)="cancel()">
-              <i class="bi bi-x-circle"></i> Cancel
-            </button>
-          </div>
         </form>
-      </div>
-
-      <!-- Filter Bar -->
-      <div class="filter-bar" *ngIf="!showForm">
-        <div class="filter-input-group">
-          <i class="bi bi-search"></i>
-          <input 
-            type="text" 
-            class="filter-input" 
-            placeholder="Search by Year Code, Name or Firm..." 
-            [(ngModel)]="searchTerm"
-            (input)="applyFilter()">
-          <button *ngIf="searchTerm" class="filter-clear" (click)="searchTerm=''; applyFilter()">
-            <i class="bi bi-x-circle-fill"></i>
-          </button>
-        </div>
-        <span class="filter-count" *ngIf="filteredFinancialYears.length !== financialYears.length">
-          Showing {{ filteredFinancialYears.length }} of {{ financialYears.length }} records
-        </span>
-      </div>
-
-      <!-- Table Section -->
-      <div class="table-responsive">
-        <div *ngIf="loading && !showForm" class="text-center py-5">
-          <div class="spinner-modern"></div>
-          <p class="text-muted mt-3">Loading financial years...</p>
-        </div>
-        
-        <!-- Desktop Table View -->
-        <table class="table-modern desktop-view" *ngIf="!loading">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Year Code</th>
-              <th>Year Name</th>
-              <th>Firm</th>
-              <th>Start Date</th>
-              <th>End Date</th>
-              <th>Current</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let fy of filteredFinancialYears; let i = index"
-                [class.selected-row]="selectedRowId === fy.FinancialYearID"
-                (click)="selectRow(fy.FinancialYearID!)">
-              <td>{{ i + 1 }}</td>
-              <td><strong>{{ fy.YearCode }}</strong></td>
-              <td>{{ fy.YearName }}</td>
-              <td>{{ fy.FirmName }}</td>
-              <td>{{ fy.StartDate | date:'dd/MM/yyyy' }}</td>
-              <td>{{ fy.EndDate | date:'dd/MM/yyyy' }}</td>
-              <td>
-                <span class="badge" [class.badge-current]="fy.IsCurrent"
-                                   [class.badge-inactive]="!fy.IsCurrent">
-                  {{ fy.IsCurrent ? 'Current' : '-' }}
-                </span>
-              </td>
-              <td>
-                <span class="badge" [class.badge-active]="fy.IsActive"
-                                   [class.badge-inactive]="!fy.IsActive">
-                  <span class="status-dot" [class.active]="fy.IsActive" [class.inactive]="!fy.IsActive"></span>
-                  {{ fy.IsActive ? 'Active' : 'Inactive' }}
-                </span>
-              </td>
-              <td (click)="$event.stopPropagation()">
-                <button class="btn-action btn-edit" (click)="editFinancialYear(fy)" title="Edit">
-                  <i class="bi bi-pencil-fill"></i>
-                </button>
-                <button class="btn-action btn-delete" (click)="deleteFinancialYear(fy.FinancialYearID!)" title="Delete">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
-              </td>
-            </tr>
-            <tr *ngIf="filteredFinancialYears.length === 0">
-              <td colspan="9" class="text-center py-5">
-                <i class="bi bi-inbox" style="font-size: 2rem; color: #a0aec0;"></i>
-                <p class="text-muted mt-2">No financial years found. Click "Add" to create one.</p>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <!-- Mobile Card View -->
-        <div class="mobile-cards" *ngIf="!loading">
-          <div *ngIf="filteredFinancialYears.length === 0" class="text-center py-5">
-            <i class="bi bi-inbox" style="font-size: 2rem; color: #a0aec0;"></i>
-            <p class="text-muted mt-2">No financial years found.</p>
-          </div>
-          <div class="group-card" *ngFor="let fy of filteredFinancialYears; let i = index"
-               [class.selected-card]="selectedRowId === fy.FinancialYearID"
-               (click)="selectRow(fy.FinancialYearID!)">
-            <div class="card-header-row">
-              <span class="card-index">#{{ i + 1 }}</span>
-              <span class="card-code"><strong>{{ fy.YearCode }}</strong></span>
-              <div class="card-actions" (click)="$event.stopPropagation()">
-                <button class="btn-action btn-edit" (click)="editFinancialYear(fy)" title="Edit">
-                  <i class="bi bi-pencil-fill"></i>
-                </button>
-                <button class="btn-action btn-delete" (click)="deleteFinancialYear(fy.FinancialYearID!)" title="Delete">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
-              </div>
-            </div>
-            <div class="card-body-row">
-              <div class="card-field">
-                <span class="field-label">Year Name</span>
-                <span class="field-value">{{ fy.YearName }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Firm</span>
-                <span class="field-value">{{ fy.FirmName || '-' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Start Date</span>
-                <span class="field-value">{{ fy.StartDate | date:'dd/MM/yyyy' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">End Date</span>
-                <span class="field-value">{{ fy.EndDate | date:'dd/MM/yyyy' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Current</span>
-                <span class="field-value">
-                  <span class="badge" [class.badge-current]="fy.IsCurrent"
-                                     [class.badge-inactive]="!fy.IsCurrent">
-                    {{ fy.IsCurrent ? 'Current' : '-' }}
-                  </span>
-                </span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Status</span>
-                <span class="field-value">
-                  <span class="badge" [class.badge-active]="fy.IsActive"
-                                     [class.badge-inactive]="!fy.IsActive">
-                    <span class="status-dot" [class.active]="fy.IsActive" [class.inactive]="!fy.IsActive"></span>
-                    {{ fy.IsActive ? 'Active' : 'Inactive' }}
-                  </span>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   </div>

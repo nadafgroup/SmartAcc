@@ -1,287 +1,226 @@
-const sql = require('mssql');
-const { getPool } = require('../config/database');
+const { getPool, toBool } = require('../config/database');
 
 class FinancialYearModel {
-  // Get all financial years
-  static async getAll() {
-    try {
-      const pool = await getPool();
-      const result = await pool.request()
-        .query(`
-          SELECT 
-            fy.FinancialYearID,
-            fy.FirmID,
-            f.TradeName AS FirmName,
-            fy.YearCode,
-            fy.YearName,
-            fy.StartDate,
-            fy.EndDate,
-            fy.IsCurrent,
-            fy.IsActive,
-            fy.Remarks,
-            fy.CreatedBy,
-            fy.CreatedDate,
-            fy.ModifiedDate
-          FROM FinancialYears fy
-          INNER JOIN Firms f ON fy.FirmID = f.FirmID
-          ORDER BY fy.YearCode DESC, fy.FirmID
+    static async getAll() {
+        const pool = getPool();
+        const result = await pool.query(`
+            SELECT
+                fy."FinancialYearID",
+                fy."FirmID",
+                f."TradeName" AS "FirmName",
+                fy."YearCode",
+                fy."YearName",
+                fy."StartDate",
+                fy."EndDate",
+                fy."IsCurrent",
+                fy."IsActive",
+                fy."Remarks",
+                fy."CreatedBy",
+                fy."CreatedDate",
+                fy."ModifiedDate"
+            FROM "FinancialYears" fy
+            INNER JOIN "Firms" f ON fy."FirmID" = f."FirmID"
+            ORDER BY fy."YearCode" DESC, fy."FirmID"
         `);
-      return result.recordset;
-    } catch (error) {
-      throw error;
+        return result.rows;
     }
-  }
 
-  // Get financial year by ID
-  static async getById(id) {
-    try {
-      const pool = await getPool();
-      const result = await pool.request()
-        .input('FinancialYearID', sql.Int, id)
-        .query(`
-          SELECT 
-            fy.FinancialYearID,
-            fy.FirmID,
-            f.TradeName AS FirmName,
-            fy.YearCode,
-            fy.YearName,
-            fy.StartDate,
-            fy.EndDate,
-            fy.IsCurrent,
-            fy.IsActive,
-            fy.Remarks,
-            fy.CreatedBy,
-            fy.CreatedDate,
-            fy.ModifiedDate
-          FROM FinancialYears fy
-          INNER JOIN Firms f ON fy.FirmID = f.FirmID
-          WHERE fy.FinancialYearID = @FinancialYearID
-        `);
-      return result.recordset[0];
-    } catch (error) {
-      throw error;
+    static async getById(id) {
+        const pool = getPool();
+        const result = await pool.query(`
+            SELECT
+                fy."FinancialYearID",
+                fy."FirmID",
+                f."TradeName" AS "FirmName",
+                fy."YearCode",
+                fy."YearName",
+                fy."StartDate",
+                fy."EndDate",
+                fy."IsCurrent",
+                fy."IsActive",
+                fy."Remarks",
+                fy."CreatedBy",
+                fy."CreatedDate",
+                fy."ModifiedDate"
+            FROM "FinancialYears" fy
+            INNER JOIN "Firms" f ON fy."FirmID" = f."FirmID"
+            WHERE fy."FinancialYearID" = $1
+        `, [id]);
+        return result.rows[0];
     }
-  }
 
-  // Get financial years by Firm ID
-  static async getByFirmId(firmId) {
-    try {
-      const pool = await getPool();
-      const result = await pool.request()
-        .input('FirmID', sql.Int, firmId)
-        .query(`
-          SELECT 
-            fy.FinancialYearID,
-            fy.FirmID,
-            f.TradeName AS FirmName,
-            fy.YearCode,
-            fy.YearName,
-            fy.StartDate,
-            fy.EndDate,
-            fy.IsCurrent,
-            fy.IsActive,
-            fy.Remarks,
-            fy.CreatedBy,
-            fy.CreatedDate,
-            fy.ModifiedDate
-          FROM FinancialYears fy
-          INNER JOIN Firms f ON fy.FirmID = f.FirmID
-          WHERE fy.FirmID = @FirmID
-          ORDER BY fy.YearCode DESC
-        `);
-      return result.recordset;
-    } catch (error) {
-      throw error;
+    static async getByFirmId(firmId) {
+        const pool = getPool();
+        const result = await pool.query(`
+            SELECT
+                fy."FinancialYearID",
+                fy."FirmID",
+                f."TradeName" AS "FirmName",
+                fy."YearCode",
+                fy."YearName",
+                fy."StartDate",
+                fy."EndDate",
+                fy."IsCurrent",
+                fy."IsActive",
+                fy."Remarks",
+                fy."CreatedBy",
+                fy."CreatedDate",
+                fy."ModifiedDate"
+            FROM "FinancialYears" fy
+            INNER JOIN "Firms" f ON fy."FirmID" = f."FirmID"
+            WHERE fy."FirmID" = $1
+            ORDER BY fy."YearCode" DESC
+        `, [firmId]);
+        return result.rows;
     }
-  }
 
-  // Get current financial year for a firm
-  static async getCurrentByFirmId(firmId) {
-    try {
-      const pool = await getPool();
-      const result = await pool.request()
-        .input('FirmID', sql.Int, firmId)
-        .query(`
-          SELECT 
-            fy.FinancialYearID,
-            fy.FirmID,
-            f.TradeName AS FirmName,
-            fy.YearCode,
-            fy.YearName,
-            fy.StartDate,
-            fy.EndDate,
-            fy.IsCurrent,
-            fy.IsActive,
-            fy.Remarks,
-            fy.CreatedBy,
-            fy.CreatedDate,
-            fy.ModifiedDate
-          FROM FinancialYears fy
-          INNER JOIN Firms f ON fy.FirmID = f.FirmID
-          WHERE fy.FirmID = @FirmID AND fy.IsCurrent = 1 AND fy.IsActive = 1
-        `);
-      return result.recordset[0];
-    } catch (error) {
-      throw error;
+    static async getCurrentByFirmId(firmId) {
+        const pool = getPool();
+        const result = await pool.query(`
+            SELECT
+                fy."FinancialYearID",
+                fy."FirmID",
+                f."TradeName" AS "FirmName",
+                fy."YearCode",
+                fy."YearName",
+                fy."StartDate",
+                fy."EndDate",
+                fy."IsCurrent",
+                fy."IsActive",
+                fy."Remarks",
+                fy."CreatedBy",
+                fy."CreatedDate",
+                fy."ModifiedDate"
+            FROM "FinancialYears" fy
+            INNER JOIN "Firms" f ON fy."FirmID" = f."FirmID"
+            WHERE fy."FirmID" = $1 AND fy."IsCurrent" = TRUE AND fy."IsActive" = TRUE
+        `, [firmId]);
+        return result.rows[0];
     }
-  }
 
-  // Create a new financial year
-  static async create(data) {
-    try {
-      const pool = await getPool();
-      
-      // If IsCurrent is set to 1, set all other records for this firm to 0
-      if (data.IsCurrent === 1) {
-        await pool.request()
-          .input('FirmID', sql.Int, data.FirmID)
-          .query(`
-            UPDATE FinancialYears 
-            SET IsCurrent = 0 
-            WHERE FirmID = @FirmID
-          `);
-      }
+    static async create(data) {
+        const pool = getPool();
+        const isCurrent = toBool(data.IsCurrent, false);
 
-      const result = await pool.request()
-        .input('FirmID', sql.Int, data.FirmID)
-        .input('YearCode', sql.NVarChar(20), data.YearCode)
-        .input('YearName', sql.NVarChar(100), data.YearName)
-        .input('StartDate', sql.Date, data.StartDate)
-        .input('EndDate', sql.Date, data.EndDate)
-        .input('IsCurrent', sql.Bit, data.IsCurrent || 0)
-        .input('IsActive', sql.Bit, data.IsActive !== undefined ? data.IsActive : 1)
-        .input('Remarks', sql.NVarChar(500), data.Remarks || null)
-        .input('CreatedBy', sql.NVarChar(50), data.CreatedBy || 'Admin')
-        .query(`
-          INSERT INTO FinancialYears (
-            FirmID, YearCode, YearName, StartDate, EndDate,
-            IsCurrent, IsActive, Remarks, CreatedBy, CreatedDate
-          )
-          VALUES (
-            @FirmID, @YearCode, @YearName, @StartDate, @EndDate,
-            @IsCurrent, @IsActive, @Remarks, @CreatedBy, GETDATE()
-          )
-          SELECT SCOPE_IDENTITY() AS FinancialYearID
-        `);
-      
-      const newId = result.recordset[0].FinancialYearID;
-      return await this.getById(newId);
-    } catch (error) {
-      throw error;
-    }
-  }
-
-  // Update a financial year
-  static async update(id, data) {
-    try {
-      const pool = await getPool();
-      
-      // If IsCurrent is set to 1, set all other records for this firm to 0
-      if (data.IsCurrent === 1) {
-        const existing = await this.getById(id);
-        if (existing) {
-          await pool.request()
-            .input('FirmID', sql.Int, existing.FirmID)
-            .query(`
-              UPDATE FinancialYears 
-              SET IsCurrent = 0 
-              WHERE FirmID = @FirmID AND FinancialYearID != @FinancialYearID
-            `);
+        if (isCurrent) {
+            await pool.query(`
+                UPDATE "FinancialYears"
+                SET "IsCurrent" = FALSE
+                WHERE "FirmID" = $1
+            `, [data.FirmID]);
         }
-      }
 
-      await pool.request()
-        .input('FinancialYearID', sql.Int, id)
-        .input('FirmID', sql.Int, data.FirmID)
-        .input('YearCode', sql.NVarChar(20), data.YearCode)
-        .input('YearName', sql.NVarChar(100), data.YearName)
-        .input('StartDate', sql.Date, data.StartDate)
-        .input('EndDate', sql.Date, data.EndDate)
-        .input('IsCurrent', sql.Bit, data.IsCurrent || 0)
-        .input('IsActive', sql.Bit, data.IsActive !== undefined ? data.IsActive : 1)
-        .input('Remarks', sql.NVarChar(500), data.Remarks || null)
-        .query(`
-          UPDATE FinancialYears 
-          SET 
-            FirmID = @FirmID,
-            YearCode = @YearCode,
-            YearName = @YearName,
-            StartDate = @StartDate,
-            EndDate = @EndDate,
-            IsCurrent = @IsCurrent,
-            IsActive = @IsActive,
-            Remarks = @Remarks,
-            ModifiedDate = GETDATE()
-          WHERE FinancialYearID = @FinancialYearID
+        const result = await pool.query(`
+            INSERT INTO "FinancialYears" (
+                "FirmID", "YearCode", "YearName", "StartDate", "EndDate",
+                "IsCurrent", "IsActive", "Remarks", "CreatedBy", "CreatedDate"
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+            RETURNING "FinancialYearID"
+        `, [
+            data.FirmID,
+            data.YearCode,
+            data.YearName,
+            data.StartDate,
+            data.EndDate,
+            isCurrent,
+            toBool(data.IsActive, true),
+            data.Remarks || null,
+            data.CreatedBy || 'Admin'
+        ]);
+
+        const newId = result.rows[0].FinancialYearID;
+        return await this.getById(newId);
+    }
+
+    static async update(id, data) {
+        const pool = getPool();
+        const isCurrent = toBool(data.IsCurrent, false);
+
+        if (isCurrent) {
+            const existing = await this.getById(id);
+            if (existing) {
+                await pool.query(`
+                    UPDATE "FinancialYears"
+                    SET "IsCurrent" = FALSE
+                    WHERE "FirmID" = $1 AND "FinancialYearID" <> $2
+                `, [existing.FirmID, id]);
+            }
+        }
+
+        await pool.query(`
+            UPDATE "FinancialYears"
+            SET
+                "FirmID" = $2,
+                "YearCode" = $3,
+                "YearName" = $4,
+                "StartDate" = $5,
+                "EndDate" = $6,
+                "IsCurrent" = $7,
+                "IsActive" = $8,
+                "Remarks" = $9,
+                "ModifiedDate" = NOW()
+            WHERE "FinancialYearID" = $1
+        `, [
+            id,
+            data.FirmID,
+            data.YearCode,
+            data.YearName,
+            data.StartDate,
+            data.EndDate,
+            isCurrent,
+            toBool(data.IsActive, true),
+            data.Remarks || null
+        ]);
+
+        return await this.getById(id);
+    }
+
+    static async delete(id) {
+        const pool = getPool();
+        const result = await pool.query(`
+            DELETE FROM "FinancialYears"
+            WHERE "FinancialYearID" = $1
+        `, [id]);
+        return result.rowCount > 0;
+    }
+
+    static async getFirmsDropdown() {
+        const pool = getPool();
+        const result = await pool.query(`
+            SELECT "FirmID", "TradeName"
+            FROM "Firms"
+            WHERE "IsActive" = TRUE
+            ORDER BY "TradeName"
         `);
-      
-      return await this.getById(id);
-    } catch (error) {
-      throw error;
+        return result.rows;
     }
-  }
 
-  // Delete a financial year
-  static async delete(id) {
-    try {
-      const pool = await getPool();
-      const result = await pool.request()
-        .input('FinancialYearID', sql.Int, id)
-        .query('DELETE FROM FinancialYears WHERE FinancialYearID = @FinancialYearID');
-      return result.rowsAffected[0] > 0;
-    } catch (error) {
-      throw error;
-    }
-  }
-
-  // Get firms for dropdown
-  static async getFirmsDropdown() {
-    try {
-      const pool = await getPool();
-      const result = await pool.request()
-        .query(`
-          SELECT FirmID, TradeName 
-          FROM Firms 
-          WHERE IsActive = 1 
-          ORDER BY TradeName
+    static async confirm(id) {
+        const pool = getPool();
+        const columnCheck = await pool.query(`
+            SELECT COUNT(*) AS "hasColumn"
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'FinancialYears'
+              AND column_name = 'IsConfirmed'
         `);
-      return result.recordset;
-    } catch (error) {
-      throw error;
-    }
-  }
 
-  // Confirm a financial year
-  static async confirm(id) {
-    try {
-      const pool = await getPool();
-      const columnCheck = await pool.request().query(`
-        SELECT COUNT(*) as hasColumn FROM sys.columns 
-        WHERE Name = 'IsConfirmed' AND Object_ID = Object_ID('FinancialYears')
-      `);
-
-      if (columnCheck.recordset[0].hasColumn > 0) {
-        await pool.request()
-          .input('FinancialYearID', sql.Int, id)
-          .query(`
-            UPDATE FinancialYears 
-            SET IsConfirmed = 1, ModifiedDate = GETDATE() 
-            WHERE FinancialYearID = @FinancialYearID
-          `);
-      } else {
-        await pool.request()
-          .input('FinancialYearID', sql.Int, id)
-          .query(`
-            UPDATE FinancialYears 
-            SET ModifiedDate = GETDATE() 
-            WHERE FinancialYearID = @FinancialYearID
-          `);
-      }
-      return await this.getById(id);
-    } catch (error) {
-      throw error;
+        if (columnCheck.rows[0].hasColumn > 0) {
+            await pool.query(`
+                UPDATE "FinancialYears"
+                SET "IsConfirmed" = TRUE, "ModifiedDate" = NOW()
+                WHERE "FinancialYearID" = $1
+            `, [id]);
+        } else {
+            await pool.query(`
+                UPDATE "FinancialYears"
+                SET "ModifiedDate" = NOW()
+                WHERE "FinancialYearID" = $1
+            `, [id]);
+        }
+        return await this.getById(id);
     }
-  }
 }
 
 module.exports = FinancialYearModel;

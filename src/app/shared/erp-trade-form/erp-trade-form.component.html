@@ -1,0 +1,608 @@
+<div class="erp-shell">
+  <!-- Signature Toolbar -->
+  <app-dss-toolbar
+    [title]="title"
+    [disableNew]="!viewOnly"
+    [showEdit]="false"
+    [showAttach]="false"
+    [saving]="saving"
+    [disableSave]="saving || viewOnly"
+    (newClick)="newClick.emit()"
+    (saveClick)="onSave()"
+    (undoClick)="undoClick.emit()"
+    (printClick)="printClick.emit()"
+    (closeClick)="closeClick.emit()">
+  </app-dss-toolbar>
+
+  <!-- Right corner red/teal doc badge -->
+  <div class="erp-badge-strip">
+    <span class="badge-kind">{{ badgeLabel }}</span>
+    <span *ngIf="header.Status" class="badge-status">{{ header.Status }}</span>
+  </div>
+
+  <!-- ERP HEADER GRID (Soft Cream Tint matching reference screenshot) -->
+  <div class="erp-header-grid">
+    <div class="h-col h-col-left">
+      <div class="h-row">
+        <label>Voucher No.</label>
+        <input type="text" [(ngModel)]="header.DocNo" [readonly]="viewOnly" />
+      </div>
+      <div class="h-row">
+        <label>Date</label>
+        <input type="date" [(ngModel)]="header.DocDate" (ngModelChange)="onCreditDaysChange()" [readonly]="viewOnly" />
+      </div>
+      <div class="h-row">
+        <label>Account</label>
+        <select [(ngModel)]="header.PartyAccountID" (ngModelChange)="onPartyChange()" [disabled]="viewOnly">
+          <option value="">Select {{ partyLabel }}</option>
+          <option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option>
+        </select>
+      </div>
+      <div class="h-row h-inline">
+        <label>Credit Days</label>
+        <input type="number" class="w-xs text-end" [(ngModel)]="header.CreditDays" (ngModelChange)="onCreditDaysChange()" min="0" [readonly]="viewOnly" />
+        <label class="w-auto">Due Date</label>
+        <input type="date" class="flex-1" [(ngModel)]="header.DueDate" [readonly]="viewOnly" />
+      </div>
+      <div class="h-row">
+        <label>Transporter</label>
+        <input type="text" [(ngModel)]="header.Transporter" placeholder="Transporter name" [readonly]="viewOnly" />
+      </div>
+    </div>
+
+    <div class="h-col h-col-mid">
+      <div class="h-row h-inline">
+        <label>Bill No.</label>
+        <input type="text" class="flex-1" [(ngModel)]="header.BillNo" placeholder="Vendor / Bill #" [readonly]="viewOnly" />
+        <label class="w-auto">Bill Date</label>
+        <input type="date" class="flex-1" [(ngModel)]="header.BillDate" [readonly]="viewOnly" />
+      </div>
+      <div class="h-row">
+        <label>Location</label>
+        <input type="text" [(ngModel)]="header.Location" placeholder="City / Branch" [readonly]="viewOnly" />
+      </div>
+      <div class="h-row">
+        <label>GST / TIN No.</label>
+        <input type="text" [(ngModel)]="header.GSTNo" placeholder="27AAAAA0000A1Z5" [readonly]="viewOnly" />
+      </div>
+      <div class="h-row">
+        <label>Delivery At</label>
+        <input type="text" [(ngModel)]="header.DeliveryAt" placeholder="Delivery address / godown" [readonly]="viewOnly" />
+      </div>
+      <div class="h-row">
+        <label>Narration</label>
+        <input type="text" [(ngModel)]="header.Remarks" placeholder="Optional narration / remarks" [readonly]="viewOnly" />
+      </div>
+    </div>
+
+    <div class="h-col h-col-right">
+      <div class="h-row">
+        <label>Tax Type</label>
+        <select [(ngModel)]="header.TaxType" [disabled]="viewOnly">
+          <option value="GST">GST</option>
+          <option value="Exempt">Exempt</option>
+          <option value="Composition">Composition</option>
+        </select>
+      </div>
+      <div class="h-row">
+        <label>GST Reg.</label>
+        <select [(ngModel)]="header.GSTRegType" [disabled]="viewOnly">
+          <option value="Regular">Regular</option>
+          <option value="Composition">Composition</option>
+          <option value="Unregistered">Unregistered</option>
+        </select>
+      </div>
+      <div class="h-row" *ngIf="showCategory">
+        <label>Category</label>
+        <select [(ngModel)]="header.Category" [disabled]="viewOnly">
+          <option *ngFor="let c of categoryOptions" [value]="c">{{ c }}</option>
+        </select>
+      </div>
+      <div class="h-row" *ngIf="showReturnReason">
+        <label>Reason</label>
+        <select [(ngModel)]="header.Reason" [disabled]="viewOnly">
+          <option *ngFor="let r of reasonOptions" [value]="r">{{ r }}</option>
+        </select>
+      </div>
+      <div class="h-row">
+        <label>Pay Mode</label>
+        <select [(ngModel)]="header.PaymentMode" [disabled]="viewOnly">
+          <option value="Credit">Credit</option>
+          <option value="Cash">Cash</option>
+          <option value="Bank">Bank / UPI</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- REFERENCE STRIP (Rose/Blush Accent Band matching reference screenshot) -->
+  <div class="erp-ref-strip">
+    <div class="ref-item" *ngIf="showOrderRef">
+      <button type="button" class="ref-link" [disabled]="viewOnly" (click)="orderRefClick.emit()">
+        <i class="bi bi-cloud-download"></i> {{ orderRefLabel }}
+      </button>
+      <input type="text" [(ngModel)]="header.RefOrderNo" readonly placeholder="Click to fetch" />
+    </div>
+    <div class="ref-item" *ngIf="showSecondRef">
+      <button type="button" class="ref-link" [disabled]="viewOnly" (click)="secondRefClick.emit()">
+        <i class="bi bi-box-arrow-in-down"></i> {{ secondRefLabel }}
+      </button>
+      <input type="text" [(ngModel)]="header.RefSecondNo" readonly placeholder="Click to fetch" />
+    </div>
+    <div class="ref-item">
+      <span class="ref-lbl">D.C. No.</span>
+      <input type="text" [(ngModel)]="header.DCNo" [readonly]="viewOnly" placeholder="Challan #" />
+    </div>
+    <label class="ref-check">
+      <input type="checkbox" [(ngModel)]="header.WithTOD" [disabled]="viewOnly" />
+      <span>With TOD</span>
+    </label>
+    <div class="ref-item">
+      <span class="ref-lbl">{{ partyLabel }} Type</span>
+      <select [(ngModel)]="header.PartyType" (ngModelChange)="onPartyTypeChange()" [disabled]="viewOnly">
+        <option value="Local">Local (SGST+CGST)</option>
+        <option value="Interstate">Interstate (IGST)</option>
+      </select>
+    </div>
+    <div class="ref-item">
+      <span class="ref-lbl">RCM</span>
+      <select class="w-xs" [(ngModel)]="header.RCM" [disabled]="viewOnly">
+        <option value="NO">NO</option>
+        <option value="YES">YES</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- 5-TAB BAR (Exact dssAgri.NET Workflow Tabs) -->
+  <div class="erp-tabs" role="tablist">
+    <button type="button" [class.active]="activeTab==='product'" (click)="activeTab='product'">
+      <i class="bi bi-box-seam"></i> {{ isNonTrading ? 'Service / Asset Info.' : 'Product Info.' }}
+    </button>
+    <button type="button" [class.active]="activeTab==='discount'" (click)="activeTab='discount'">
+      <i class="bi bi-percent"></i> Discount Info.
+    </button>
+    <button type="button" [class.active]="activeTab==='taxable'" (click)="activeTab='taxable'">
+      <i class="bi bi-calculator"></i> Taxable Info.
+    </button>
+    <button type="button" [class.active]="activeTab==='charges'" (click)="activeTab='charges'">
+      <i class="bi bi-plus-square"></i> Other Taxable Charges
+      <span class="tab-pill" *ngIf="charges.length">{{ charges.length }}</span>
+    </button>
+    <button type="button" [class.active]="activeTab==='posting'" (click)="activeTab='posting'">
+      <i class="bi bi-journal-check"></i> Account Posting
+    </button>
+    <button *ngIf="side==='sales' && docKind==='invoice'" type="button" [class.active]="activeTab==='einvoice'" (click)="activeTab='einvoice'">
+      <i class="bi bi-qr-code-scan"></i> E-Invoice
+    </button>
+  </div>
+
+  <!-- TAB PANELS -->
+  <div class="erp-tab-body">
+    <!-- TAB 1: PRODUCT INFO (Split layout: Left Items Grid + Right Godown & Batch/Expiry) -->
+    <div *ngIf="activeTab==='product'" [class.split-layout]="!isNonTrading">
+      <div class="grid-wrap">
+        <table class="erp-grid">
+          <thead>
+            <tr>
+              <th style="width:36px">#</th>
+              <th *ngIf="!isNonTrading" style="min-width:190px">Product Name</th>
+              <th *ngIf="isNonTrading" style="min-width:190px">Ledger Account</th>
+              <th *ngIf="isNonTrading" style="min-width:170px">Description</th>
+              <th *ngIf="isNonTrading" style="width:82px">HSN/SAC</th>
+              <th style="width:85px" class="text-end">Rate</th>
+              <th *ngIf="!isNonTrading" style="width:65px" class="text-end">Cases</th>
+              <th style="width:74px" class="text-end">Qty</th>
+              <th style="width:98px" class="text-end">Amount</th>
+              <th *ngIf="!isNonTrading" style="width:82px" class="text-end">MRP</th>
+              <th *ngIf="!isNonTrading" style="width:95px">Ref No.</th>
+              <th *ngIf="!viewOnly" style="width:34px"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let it of items; let i = index" [class.sel-row]="i===selectedIndex" (click)="selectRow(i)">
+              <td class="text-center idx-col">{{ i + 1 | number:'2.0-0' }}</td>
+              <td *ngIf="!isNonTrading">
+                <select [(ngModel)]="it.ProductID" (ngModelChange)="onProductChange(it)" [disabled]="viewOnly">
+                  <option value="">-- Select Product --</option>
+                  <option *ngFor="let p of products" [ngValue]="p.ProductID">{{ p.ProductName }}</option>
+                </select>
+              </td>
+              <td *ngIf="isNonTrading && side==='purchase'">
+                <select [(ngModel)]="it.ExpenseAccountID" [disabled]="viewOnly">
+                  <option value="">-- Select Account --</option>
+                  <option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option>
+                </select>
+              </td>
+              <td *ngIf="isNonTrading && side==='sales'">
+                <select [(ngModel)]="it.IncomeAccountID" [disabled]="viewOnly">
+                  <option value="">-- Select Account --</option>
+                  <option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option>
+                </select>
+              </td>
+              <td *ngIf="isNonTrading"><input type="text" [(ngModel)]="it.Description" placeholder="Description" [readonly]="viewOnly" /></td>
+              <td *ngIf="isNonTrading"><input type="text" [(ngModel)]="it.HSNSAC" placeholder="9983" [readonly]="viewOnly" /></td>
+              <td><input type="number" class="text-end" [(ngModel)]="it.Rate" step="0.01" [readonly]="viewOnly" /></td>
+              <td *ngIf="!isNonTrading"><input type="number" class="text-end" [(ngModel)]="it.Cases" step="1" min="0" [readonly]="viewOnly" /></td>
+              <td><input type="number" class="text-end" [(ngModel)]="it.Qty" min="1" [readonly]="viewOnly" /></td>
+              <td class="text-end amt-cell">{{ lineGross(it) | number:'1.2-2' }}</td>
+              <td *ngIf="!isNonTrading"><input type="number" class="text-end" [(ngModel)]="it.MRP" step="0.01" [readonly]="viewOnly" /></td>
+              <td *ngIf="!isNonTrading" class="small text-muted">{{ it.RefLabel || '' }}</td>
+              <td *ngIf="!viewOnly" class="text-center">
+                <button type="button" class="row-del" (click)="removeItem(i); $event.stopPropagation()" [disabled]="items.length<=1" title="Remove row">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr class="tot-row">
+              <td [attr.colspan]="isNonTrading ? 4 : 3" class="text-end">Total</td>
+              <td *ngIf="!isNonTrading" class="text-end">{{ totalCases | number:'1.0-2' }}</td>
+              <td class="text-end">{{ totalQty | number:'1.0-2' }}</td>
+              <td class="text-end">{{ totalGross | number:'1.2-2' }}</td>
+              <td [attr.colspan]="isNonTrading ? (viewOnly ? 0 : 1) : (viewOnly ? 2 : 3)"></td>
+            </tr>
+          </tfoot>
+        </table>
+        <div class="grid-actions" *ngIf="!viewOnly">
+          <button type="button" class="btn-add-line" (click)="addItem()">
+            <i class="bi bi-plus-circle"></i> Add {{ isNonTrading ? 'Line' : 'Product' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Side Split Panel: Godown + Batch No. / Expiry / Mfg Date -->
+      <div class="side-detail" *ngIf="!isNonTrading && selectedItem as si">
+        <div class="mini-panel">
+          <div class="mini-title">
+            <i class="bi bi-houses"></i> Godown — <span>{{ productName(si) }}</span>
+          </div>
+          <table class="erp-grid mini-grid">
+            <thead>
+              <tr><th>Godown</th><th style="width:72px" class="text-end">Qty</th></tr>
+            </thead>
+            <tbody>
+              <tr class="sel-row">
+                <td>
+                  <select [(ngModel)]="si.GodownName" [disabled]="viewOnly">
+                    <option *ngFor="let g of godowns" [value]="g.GodownName">{{ g.GodownName }}</option>
+                    <option *ngIf="!godowns.length" value="Main Godown">Main Godown</option>
+                  </select>
+                </td>
+                <td class="text-end amt-cell">{{ si.Qty }}</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr class="tot-row"><td>Total</td><td class="text-end">{{ si.Qty }}</td></tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="mini-panel">
+          <div class="mini-title">
+            <i class="bi bi-upc-scan"></i> Batch / Lot &amp; Expiry Details
+          </div>
+          <table class="erp-grid mini-grid">
+            <thead>
+              <tr>
+                <th>Batch No.</th>
+                <th style="width:52px" class="text-end">Cases</th>
+                <th style="width:56px" class="text-end">Qty</th>
+                <th style="width:118px">Expiry Date</th>
+                <th style="width:118px">Mfg Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="sel-row">
+                <td>
+                  <select *ngIf="useBatchPicker && !viewOnly && batchesFor(si.ProductID).length > 0"
+                          [(ngModel)]="si.BatchNo" (ngModelChange)="onBatchPick(si, $event)" class="mb-1">
+                    <option value="">Pick FEFO Batch</option>
+                    <option *ngFor="let b of batchesFor(si.ProductID)" [value]="b.BatchNo">
+                      {{ b.BatchNo }} (Qty:{{ b.AvailableQty }}{{ b.ExpiryDate ? ' · ' + b.ExpiryDate : '' }})
+                    </option>
+                  </select>
+                  <input type="text" [(ngModel)]="si.BatchNo" placeholder="e.g., UC01087" [readonly]="viewOnly" />
+                </td>
+                <td class="text-end">{{ si.Cases }}</td>
+                <td class="text-end">{{ si.Qty }}</td>
+                <td><input type="date" [(ngModel)]="si.ExpiryDate" [readonly]="viewOnly" /></td>
+                <td><input type="date" [(ngModel)]="si.MfgDate" [readonly]="viewOnly" /></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr class="tot-row"><td>Total</td><td class="text-end">{{ si.Cases }}</td><td class="text-end">{{ si.Qty }}</td><td colspan="2"></td></tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: DISCOUNT INFO -->
+    <div *ngIf="activeTab==='discount'" class="grid-wrap">
+      <table class="erp-grid">
+        <thead>
+          <tr>
+            <th style="width:36px">#</th>
+            <th style="min-width:210px">Product Name</th>
+            <th style="width:115px" class="text-end">Gross Amount</th>
+            <th style="width:95px">Disc. Per</th>
+            <th style="width:95px" class="text-end">Disc. Rate</th>
+            <th style="width:105px" class="text-end">Discount</th>
+            <th style="width:120px" class="text-end">Special Discount</th>
+            <th style="width:125px" class="text-end">Taxable Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let it of items; let i = index" (click)="selectRow(i)" [class.sel-row]="i===selectedIndex">
+            <td class="text-center idx-col">{{ i + 1 | number:'2.0-0' }}</td>
+            <td class="fw-semibold">{{ productName(it) }}</td>
+            <td class="text-end amt-cell">{{ lineGross(it) | number:'1.2-2' }}</td>
+            <td>
+              <select [(ngModel)]="it.DiscPer" [disabled]="viewOnly">
+                <option value="Pct">%</option>
+                <option value="UOM">UOM</option>
+                <option value="Amt">Amt</option>
+              </select>
+            </td>
+            <td><input type="number" class="text-end" [(ngModel)]="it.DiscRate" step="0.01" min="0" [readonly]="viewOnly" /></td>
+            <td class="text-end amt-cell">{{ lineDiscount(it) | number:'1.2-2' }}</td>
+            <td><input type="number" class="text-end" [(ngModel)]="it.SpecialDiscount" step="0.01" min="0" [readonly]="viewOnly" /></td>
+            <td class="text-end amt-cell fw-bold">{{ lineTaxable(it) | number:'1.2-2' }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr class="tot-row">
+            <td colspan="2" class="text-end">Total</td>
+            <td class="text-end">{{ totalGross | number:'1.2-2' }}</td>
+            <td colspan="2"></td>
+            <td class="text-end">{{ totalDiscount | number:'1.2-2' }}</td>
+            <td class="text-end">{{ totalSpecialDisc | number:'1.2-2' }}</td>
+            <td class="text-end">{{ subTotal | number:'1.2-2' }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <!-- TAB 3: TAXABLE INFO (SGST / CGST / IGST / Rebate / Cess) -->
+    <div *ngIf="activeTab==='taxable'" class="grid-wrap">
+      <table class="erp-grid">
+        <thead>
+          <tr>
+            <th style="width:36px">#</th>
+            <th style="min-width:190px">Product Name</th>
+            <th style="width:105px" class="text-end">Taxable Amt</th>
+            <th style="width:82px">GST %</th>
+            <th style="width:62px" class="text-end">SGST%</th>
+            <th style="width:88px" class="text-end">SGST</th>
+            <th style="width:62px" class="text-end">CGST%</th>
+            <th style="width:88px" class="text-end">CGST</th>
+            <th style="width:62px" class="text-end">IGST%</th>
+            <th style="width:88px" class="text-end">IGST</th>
+            <th style="width:82px" class="text-end">Rebate</th>
+            <th style="width:62px" class="text-end">Cess%</th>
+            <th style="width:76px" class="text-end">Cess</th>
+            <th style="width:108px" class="text-end">Net Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let it of items; let i = index" [class.sel-row]="i===selectedIndex" (click)="selectRow(i)">
+            <td class="text-center idx-col">{{ i + 1 | number:'2.0-0' }}</td>
+            <td class="fw-semibold">{{ productName(it) }}</td>
+            <td class="text-end amt-cell">{{ lineTaxable(it) | number:'1.2-2' }}</td>
+            <td>
+              <select [(ngModel)]="it.TaxPercent" (ngModelChange)="onTaxPctChange(it)" [disabled]="viewOnly">
+                <option *ngFor="let tx of taxRates" [ngValue]="tx.RatePercent">{{ tx.RatePercent }}%</option>
+              </select>
+            </td>
+            <td class="text-end amt-cell">{{ isLocal ? (it.SGSTPercent | number:'1.2-2') : '0.00' }}</td>
+            <td class="text-end amt-cell">{{ lineSGST(it) | number:'1.2-2' }}</td>
+            <td class="text-end amt-cell">{{ isLocal ? (it.CGSTPercent | number:'1.2-2') : '0.00' }}</td>
+            <td class="text-end amt-cell">{{ lineCGST(it) | number:'1.2-2' }}</td>
+            <td class="text-end amt-cell">{{ !isLocal ? (it.IGSTPercent | number:'1.2-2') : '0.00' }}</td>
+            <td class="text-end amt-cell">{{ lineIGST(it) | number:'1.2-2' }}</td>
+            <td><input type="number" class="text-end" [(ngModel)]="it.RebateAmount" step="0.01" min="0" [readonly]="viewOnly" /></td>
+            <td><input type="number" class="text-end" [(ngModel)]="it.CessPercent" step="0.1" min="0" [readonly]="viewOnly" /></td>
+            <td class="text-end amt-cell">{{ lineCess(it) | number:'1.2-2' }}</td>
+            <td class="text-end amt-cell fw-bold">{{ lineNet(it) | number:'1.2-2' }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr class="tot-row">
+            <td colspan="2" class="text-end">Total</td>
+            <td class="text-end">{{ subTotal | number:'1.2-2' }}</td>
+            <td colspan="2"></td>
+            <td class="text-end">{{ totalSGST | number:'1.2-2' }}</td>
+            <td></td>
+            <td class="text-end">{{ totalCGST | number:'1.2-2' }}</td>
+            <td></td>
+            <td class="text-end">{{ totalIGST | number:'1.2-2' }}</td>
+            <td class="text-end">{{ totalRebate | number:'1.2-2' }}</td>
+            <td></td>
+            <td class="text-end">{{ totalCess | number:'1.2-2' }}</td>
+            <td class="text-end">{{ totalItemNet | number:'1.2-2' }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <!-- TAB 4: OTHER TAXABLE CHARGES (Bill Sundry) -->
+    <div *ngIf="activeTab==='charges'" class="grid-wrap">
+      <table class="erp-grid">
+        <thead>
+          <tr>
+            <th style="min-width:220px">Bill Sundry</th>
+            <th style="width:120px" class="text-end">Taxable Amount</th>
+            <th style="width:76px" class="text-end">SGST%</th>
+            <th style="width:92px" class="text-end">SGST</th>
+            <th style="width:76px" class="text-end">CGST%</th>
+            <th style="width:92px" class="text-end">CGST</th>
+            <th style="width:76px" class="text-end">IGST%</th>
+            <th style="width:92px" class="text-end">IGST</th>
+            <th style="width:118px" class="text-end">Total Amount</th>
+            <th *ngIf="!viewOnly" style="width:36px"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of charges; let i = index">
+            <td><input type="text" [(ngModel)]="c.ChargeName" placeholder="Freight On Purchase / Loading" [readonly]="viewOnly" /></td>
+            <td><input type="number" class="text-end" [(ngModel)]="c.TaxableAmount" step="0.01" min="0" [readonly]="viewOnly" /></td>
+            <td><input type="number" class="text-end" [(ngModel)]="c.SGSTPercent" step="0.1" min="0" [readonly]="viewOnly || !isLocal" /></td>
+            <td class="text-end amt-cell">{{ chargeSGST(c) | number:'1.2-2' }}</td>
+            <td><input type="number" class="text-end" [(ngModel)]="c.CGSTPercent" step="0.1" min="0" [readonly]="viewOnly || !isLocal" /></td>
+            <td class="text-end amt-cell">{{ chargeCGST(c) | number:'1.2-2' }}</td>
+            <td><input type="number" class="text-end" [(ngModel)]="c.IGSTPercent" step="0.1" min="0" [readonly]="viewOnly || isLocal" /></td>
+            <td class="text-end amt-cell">{{ chargeIGST(c) | number:'1.2-2' }}</td>
+            <td class="text-end amt-cell fw-bold">{{ chargeTotal(c) | number:'1.2-2' }}</td>
+            <td *ngIf="!viewOnly" class="text-center">
+              <button type="button" class="row-del" (click)="removeCharge(i)"><i class="bi bi-x-lg"></i></button>
+            </td>
+          </tr>
+          <tr *ngIf="charges.length === 0">
+            <td [attr.colspan]="viewOnly ? 9 : 10" class="text-center py-3 text-muted">
+              No extra taxable charges added. Click "Add Charge" below to add Freight, Packing, Loading, or Insurance.
+            </td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr class="tot-row">
+            <td>Total</td>
+            <td class="text-end">{{ otherTaxable | number:'1.2-2' }}</td>
+            <td></td>
+            <td class="text-end">{{ chargeTotalSGST | number:'1.2-2' }}</td>
+            <td></td>
+            <td class="text-end">{{ chargeTotalCGST | number:'1.2-2' }}</td>
+            <td></td>
+            <td class="text-end">{{ chargeTotalIGST | number:'1.2-2' }}</td>
+            <td class="text-end">{{ totalChargesGross | number:'1.2-2' }}</td>
+            <td *ngIf="!viewOnly"></td>
+          </tr>
+        </tfoot>
+      </table>
+      <div class="grid-actions" *ngIf="!viewOnly">
+        <button type="button" class="btn-add-line" (click)="addCharge()">
+          <i class="bi bi-plus-circle"></i> Add Charge
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB 5: ACCOUNT POSTING (Live Double-Entry Voucher Preview) -->
+    <div *ngIf="activeTab==='posting'" class="posting-wrap">
+      <table class="erp-grid" style="max-width:680px;">
+        <thead>
+          <tr>
+            <th>Account Name</th>
+            <th style="width:140px" class="text-end">Debit (₹)</th>
+            <th style="width:140px" class="text-end">Credit (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of postingRows; let i = index" [class.sel-row]="i===0">
+            <td class="fw-semibold">{{ r.account }}</td>
+            <td class="text-end amt-cell">{{ r.debit | number:'1.2-2' }}</td>
+            <td class="text-end amt-cell">{{ r.credit | number:'1.2-2' }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr class="tot-row">
+            <td>Total</td>
+            <td class="text-end">{{ postingTotalDebit | number:'1.2-2' }}</td>
+            <td class="text-end">{{ postingTotalCredit | number:'1.2-2' }}</td>
+          </tr>
+        </tfoot>
+      </table>
+      <div class="posting-note">
+        <span class="badge-balanced" *ngIf="postingTotalDebit === postingTotalCredit">
+          <i class="bi bi-check-circle-fill"></i> Balanced Double-Entry Voucher
+        </span>
+        <span class="small text-muted" *ngIf="postsToGL">Automatically posted to General Ledger when saved using GST &amp; Accounting Configuration.</span>
+        <span class="small text-muted" *ngIf="!postsToGL"><i class="bi bi-info-circle"></i> Preview only — Orders, Goods Receipt (GRN), and Delivery Challans do <strong>not</strong> post to General Ledger.</span>
+      </div>
+    </div>
+
+    <!-- TAB 6: E-INVOICE (Sales Invoices — exact match to Screenshot 4) -->
+    <div *ngIf="activeTab==='einvoice'" class="posting-wrap p-2">
+      <div class="row g-2" style="max-width:740px;">
+        <div class="col-12 d-flex align-items-center gap-2">
+          <label class="fw-bold small" style="width:120px;">IRN</label>
+          <input class="form-control form-control-sm" [value]="header.EInvoiceIRN || ''" readonly placeholder="Generated via Sales → E-Invoice & E-Way Hub" />
+        </div>
+        <div class="col-12 d-flex align-items-center gap-2">
+          <label class="fw-bold small" style="width:120px;">Ack. No.</label>
+          <input class="form-control form-control-sm" [value]="header.EInvoiceAckNo || ''" readonly />
+        </div>
+        <div class="col-12 d-flex align-items-center gap-2">
+          <label class="fw-bold small" style="width:120px;">Ack. Date</label>
+          <input class="form-control form-control-sm" [value]="header.EInvoiceAckDate ? (header.EInvoiceAckDate | date:'dd/MM/yyyy HH:mm:ss') : ''" readonly />
+        </div>
+        <div class="col-12 d-flex align-items-center gap-2">
+          <label class="fw-bold small" style="width:120px;">Canceled Date</label>
+          <input class="form-control form-control-sm" [value]="header.EInvoiceCancelDate ? (header.EInvoiceCancelDate | date:'dd/MM/yyyy HH:mm:ss') : ''" readonly />
+        </div>
+        <div class="col-12 d-flex align-items-center gap-2">
+          <label class="fw-bold small" style="width:120px;">E-Way Bill No.</label>
+          <input class="form-control form-control-sm" [value]="header.EWayBillNo || ''" readonly />
+        </div>
+      </div>
+      <div class="small text-muted mt-2">
+        <i class="bi bi-info-circle"></i> Open <strong>Sales → E-Invoice &amp; E-Way Hub</strong> to generate IRN, cancel IRN, download NIC v1.1 JSON, or generate E-Way Bill.
+      </div>
+    </div>
+  </div>
+
+  <!-- ALWAYS-VISIBLE BOTTOM SUMMARY BAR (Exact reference layout) -->
+  <div class="erp-summary-bar">
+    <div class="sum-left">
+      <div class="sum-box">
+        <span class="sb-lbl">{{ mainAmtLabel }}</span>
+        <span class="sb-val">{{ subTotal | number:'1.2-2' }}</span>
+      </div>
+      <div class="sum-box">
+        <span class="sb-lbl">Other Taxable</span>
+        <span class="sb-val">{{ otherTaxable | number:'1.2-2' }}</span>
+      </div>
+      <div class="sum-box sb-tax">
+        <span class="sb-lbl">Total Tax</span>
+        <span class="sb-val">{{ totalTax | number:'1.2-2' }}</span>
+      </div>
+      <div class="sum-box sb-tax">
+        <span class="sb-lbl">Total Cess</span>
+        <span class="sb-val">{{ totalCess | number:'1.2-2' }}</span>
+      </div>
+      <div class="sum-box sb-tax">
+        <span class="sb-lbl">Rebate</span>
+        <span class="sb-val">{{ totalRebate | number:'1.2-2' }}</span>
+      </div>
+      <div class="sum-box sb-charge">
+        <span class="sb-lbl">P &amp; F Charges</span>
+        <input type="number" [(ngModel)]="header.PFCharges" step="0.01" [readonly]="viewOnly" />
+      </div>
+      <div class="sum-box sb-charge">
+        <span class="sb-lbl">Freight</span>
+        <input type="number" [(ngModel)]="header.FreightCharges" step="0.01" [readonly]="viewOnly" />
+      </div>
+      <div class="sum-box sb-charge">
+        <span class="sb-lbl">TCS</span>
+        <input type="number" [(ngModel)]="header.TCSAmount" step="0.01" [readonly]="viewOnly" />
+      </div>
+      <div class="sum-tds">
+        <span class="tds-lbl">TDS Applicable</span>
+        <input type="number" [(ngModel)]="header.TDSApplicable" step="0.01" [readonly]="viewOnly" />
+        <span class="tds-lbl">TDS %</span>
+        <input type="number" class="w-xs" [(ngModel)]="header.TDSPercent" step="0.1" [readonly]="viewOnly" />
+        <span class="tds-val">{{ tdsAmount | number:'1.2-2' }}</span>
+      </div>
+    </div>
+
+    <div class="sum-right">
+      <div class="sum-final-row">
+        <label>Round Off</label>
+        <span class="ro-box">{{ autoRoundOff | number:'1.2-2' }}</span>
+      </div>
+      <div class="sum-final-row">
+        <label class="net-lbl">Net Bill Amount</label>
+        <span class="net-box">₹{{ netBillAmount | number:'1.2-2' }}</span>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,18 +1,74 @@
-import { Component, OnInit } from '@angular/core';
+import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
+import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AccountGroupService, AccountGroup } from '../../services/account-group.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-account-group',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, DssGridComponent, DssToolbarComponent],
   templateUrl: './account-group.component.html',
   styleUrls: ['./account-group.component.scss']
 })
 export class AccountGroupComponent implements OnInit {
+  gridColumns: DssGridColumn[] = [
+      {
+          "key": "GroupCode",
+          "label": "Group Code",
+          "width": "130px"
+      },
+      {
+          "key": "GroupName",
+          "label": "Group Name",
+          "width": "210px"
+      },
+      {
+          "key": "MainGroupName",
+          "label": "Main Group (mst002)",
+          "width": "185px"
+      },
+      {
+          "key": "PrimaryGroupName",
+          "label": "Primary Group (mst001)",
+          "width": "185px"
+      },
+      {
+          "key": "AccountCount",
+          "label": "Ledgers",
+          "width": "80px"
+      },
+      {
+          "key": "GroupType",
+          "label": "Type",
+          "type": "badge",
+          "width": "115px"
+      },
+      {
+          "key": "NatureOfAccount",
+          "label": "Nature",
+          "type": "badge",
+          "width": "105px"
+      },
+      {
+          "key": "OpeningBalance",
+          "label": "Opening Bal",
+          "type": "currency",
+          "width": "125px"
+      },
+      {
+          "key": "IsActive",
+          "label": "Status",
+          "type": "status",
+          "width": "95px"
+      }
+  ];
+
   groups: AccountGroup[] = [];
   filteredGroups: AccountGroup[] = [];
   searchTerm: string = '';
@@ -27,18 +83,22 @@ export class AccountGroupComponent implements OnInit {
   isFormFilled: boolean = false; // Track if form is filled and confirmed
   
   // Dropdown options
-  groupTypes = ['Assets', 'Liabilities', 'Income', 'Expenses', 'Equity'];
-  natureOfAccount = ['Debit', 'Credit'];
+  groupTypes = ['Assets', 'Liabilities', 'Income', 'Expenses', 'Equity', 'Current Asset', 'Current Liabilities'];
+  natureOfAccount = ['Debit', 'Credit', 'Assets', 'Liabilities', 'Income', 'Expenses'];
   parentGroups: AccountGroup[] = [];
+  mainGroups: any[] = [];
+  primaryGroups: any[] = [];
 
   constructor(
     private fb: FormBuilder,
     private groupService: AccountGroupService,
+    private http: HttpClient,
     private router: Router
   ) {
     this.groupForm = this.fb.group({
       GroupCode: ['', [Validators.required, Validators.maxLength(50)]],
       GroupName: ['', [Validators.required, Validators.maxLength(100)]],
+      MainGroupID: [null],
       ParentGroupID: [null],
       GroupType: ['', Validators.required],
       NatureOfAccount: ['', Validators.required],
@@ -50,6 +110,16 @@ export class AccountGroupComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadGroups();
+    this.http.get<any>('/api/main-groups').subscribe({ next: (r) => this.mainGroups = r.data || [] });
+    this.http.get<any>('/api/primary-groups').subscribe({ next: (r) => this.primaryGroups = r.data || r || [] });
+  }
+
+  onMainGroupChange(): void {
+    const mgId = this.groupForm.get('MainGroupID')?.value;
+    const mg = this.mainGroups.find((x: any) => x.MainGroupID == mgId);
+    if (mg?.PrimaryGroupID) {
+      this.groupForm.patchValue({ ParentGroupID: mg.PrimaryGroupID });
+    }
   }
 
   loadGroups(): void {
@@ -175,6 +245,7 @@ export class AccountGroupComponent implements OnInit {
     this.groupForm.patchValue({
       GroupCode: group.GroupCode,
       GroupName: group.GroupName,
+      MainGroupID: (group as any).MainGroupID || null,
       ParentGroupID: group.ParentGroupID || null,
       GroupType: group.GroupType,
       NatureOfAccount: group.NatureOfAccount,
@@ -433,5 +504,23 @@ export class AccountGroupComponent implements OnInit {
     this.selectedRowId = null;
     this.isFormFilled = false;
     this.router.navigate(['/dashboard']);
+  }
+
+  closeEditForm(): void {
+    this.showForm = false;
+    this.isEditMode = false;
+    this.selectedRowId = null;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+  }
+
+  startNewRecord(): void {
+    this.selectedRowId = null;
+    this.isEditMode = false;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+    this.showForm = true;
   }
 }

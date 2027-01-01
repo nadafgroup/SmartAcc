@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bnGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b3b49" />
+      <stop offset="52%" stop-color="#0d9488" />
+      <stop offset="100%" stop-color="#2dd4bf" />
+    </linearGradient>
+    <linearGradient id="bnGloss" x1="32" y1="4" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="bnAccent" x1="18" y1="44" x2="48" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#99f6e4" />
+      <stop offset="100%" stop-color="#ffffff" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded squircle app icon -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bnGrad)" />
+  <rect x="3" y="3" width="58" height="58" rx="15" stroke="#ffffff" stroke-opacity="0.24" stroke-width="1.5" />
+  <path d="M18 3 H46 C54 3 61 10 61 18 V26 C49 20 34 18 3 26 V18 C3 10 10 3 18 3 Z" fill="url(#bnGloss)" />
+
+  <!-- Geometric 'N' / forward nexus bars (BizNex) -->
+  <path
+    d="M18 46 V18 L38.5 46 V18"
+    stroke="#ffffff"
+    stroke-width="5.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Next-gen rising arrow spark -->
+  <path
+    d="M38.5 18 L47 18 V26.5"
+    stroke="url(#bnAccent)"
+    stroke-width="4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Smart control beacon dot -->
+  <circle cx="18" cy="18" r="2.1" fill="#5eead4" />
+</svg>

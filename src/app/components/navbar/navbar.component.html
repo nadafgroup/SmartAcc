@@ -1,34 +1,82 @@
-<nav class="navbar">
-  <div class="navbar-left">
-    <button class="btn-menu-toggle" (click)="onToggleSidebar()" aria-label="Toggle sidebar">
+<header class="topbar">
+  <div class="topbar-left">
+    <div class="brand-lockup">
+      <app-brand-logo size="sm" theme="light" [showText]="true"></app-brand-logo>
+    </div>
+
+    <button
+      type="button"
+      class="btn-hamburger"
+      (click)="onToggleSidebar()"
+      title="Toggle sidebar"
+      aria-label="Toggle sidebar">
       <i class="bi bi-list"></i>
     </button>
-    <div class="logo">
-      <i class="bi bi-calculator-fill"></i>
-      <span class="logo-text">Smart Account</span>
-    </div>
-    <div class="navbar-search">
-      <i class="bi bi-search"></i>
-      <input type="text" placeholder="Search here..." />
+
+    <!-- Mint-Green Financial Year Pill Selector -->
+    <div class="fy-pill">
+      <i class="bi bi-calendar3"></i>
+      <select
+        [ngModel]="selectedYear"
+        (ngModelChange)="onYearSelect($event)"
+        aria-label="Financial Year">
+        <option *ngFor="let fy of financialYears" [ngValue]="fy">{{ fy }}</option>
+      </select>
     </div>
   </div>
 
-  <div class="navbar-right">
-    <div class="navbar-menu">
-      <ul>
-        <li *ngFor="let item of navItems" class="nav-item">
-          <a (click)="selectMenu(item.id)" [class.active]="activeMenu === item.id">
-            <i [class]="'bi ' + item.icon"></i>
-            {{ item.label }}
-          </a>
-        </li>
-      </ul>
-    </div>
-    
-    <div class="navbar-actions">
-      <button class="btn-logout" (click)="logout()" title="Logout">
-        <i class="bi bi-box-arrow-right"></i>
+  <!-- Right Control Cluster (Exact screenshot match: Bell | User Pill ▾ | Sliders) -->
+  <div class="topbar-right">
+    <button
+      type="button"
+      class="circle-icon-btn"
+      title="Notifications"
+      aria-label="Notifications">
+      <i class="bi bi-bell-fill"></i>
+      <span class="notif-badge" *ngIf="notificationCount > 0">{{ notificationCount }}</span>
+    </button>
+
+    <div class="user-dropdown-wrap">
+      <button
+        type="button"
+        class="user-pill-btn"
+        (click)="toggleUserMenu()"
+        [attr.aria-expanded]="userMenuOpen">
+        <span class="user-avatar">
+          <i class="bi bi-person-fill"></i>
+        </span>
+        <span class="user-name">{{ userName }}</span>
+        <i class="bi bi-caret-down-fill user-caret"></i>
       </button>
+
+      <div class="user-dropdown" *ngIf="userMenuOpen">
+        <div class="ud-header">
+          <strong>{{ userName }}</strong>
+          <span>{{ userRole }}</span>
+        </div>
+        <button type="button" class="ud-item" (click)="onOpenModules()">
+          <i class="bi bi-sliders"></i>
+          <span>Modules &amp; Settings</span>
+        </button>
+        <button type="button" class="ud-item" (click)="goChangePassword()">
+          <i class="bi bi-key"></i>
+          <span>Change Password</span>
+        </button>
+        <div class="ud-sep"></div>
+        <button type="button" class="ud-item ud-danger" (click)="logout()">
+          <i class="bi bi-box-arrow-right"></i>
+          <span>Sign out</span>
+        </button>
+      </div>
     </div>
+
+    <button
+      type="button"
+      class="circle-icon-btn btn-sliders"
+      (click)="onOpenModules()"
+      title="Modules & Settings"
+      aria-label="Modules and Settings">
+      <i class="bi bi-sliders"></i>
+    </button>
   </div>
-</nav>
+</header>

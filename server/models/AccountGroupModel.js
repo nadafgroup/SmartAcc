@@ -1,178 +1,110 @@
-const { getPool, sql } = require('../config/database');
+const { getPool, toBool } = require('../config/database');
 
 class AccountGroupModel {
     static async getAll() {
-        try {
-            const pool = getPool();
-            const result = await pool.request().query(`
-                SELECT g.*, 
-                       p.GroupName as ParentGroupName,
-                       (SELECT COUNT(*) FROM AccountInfo WHERE GroupID = g.GroupID) as AccountCount
-                FROM AccountGroups g
-                LEFT JOIN AccountGroups p ON g.ParentGroupID = p.GroupID
-                WHERE g.IsActive = 1
-                ORDER BY g.GroupCode
-            `);
-            return result.recordset;
-        } catch (err) {
-            throw err;
-        }
+        const pool = getPool();
+        const result = await pool.query(`
+            SELECT g.*,
+                   mg."MainGroupName",
+                   pg."PrimaryGroupName",
+                   COALESCE(mg."MainGroupName", pg."PrimaryGroupName", p."GroupName") AS "ParentGroupName",
+                   (SELECT COUNT(*) FROM "AccountInfo" WHERE "GroupID" = g."GroupID") AS "AccountCount"
+            FROM "AccountGroups" g
+            LEFT JOIN "MainGroups" mg ON g."MainGroupID" = mg."MainGroupID"
+            LEFT JOIN "PrimaryGroups" pg ON COALESCE(mg."PrimaryGroupID", g."ParentGroupID") = pg."PrimaryGroupID"
+            LEFT JOIN "AccountGroups" p ON g."ParentGroupID" = p."GroupID"
+            WHERE g."IsActive" = TRUE
+            ORDER BY g."SrNo", g."GroupCode"
+        `);
+        return result.rows;
     }
 
     static async getById(id) {
-        try {
-            const pool = getPool();
-            const result = await pool.request()
-                .input('GroupID', sql.Int, id)
-                .query(`
-                    SELECT * FROM AccountGroups 
-                    WHERE GroupID = @GroupID AND IsActive = 1
-                `);
-            return result.recordset[0];
-        } catch (err) {
-            throw err;
-        }
+        const pool = getPool();
+        const result = await pool.query(`
+            SELECT g.*, mg."MainGroupName", pg."PrimaryGroupName"
+            FROM "AccountGroups" g
+            LEFT JOIN "MainGroups" mg ON g."MainGroupID" = mg."MainGroupID"
+            LEFT JOIN "PrimaryGroups" pg ON COALESCE(mg."PrimaryGroupID", g."ParentGroupID") = pg."PrimaryGroupID"
+            WHERE g."GroupID" = $1 AND g."IsActive" = TRUE
+        `, [id]);
+        return result.rows[0];
     }
 
     static async create(data) {
-        try {
-            const pool = getPool();
-            const result = await pool.request()
-                .input('GroupCode', sql.NVarChar, data.GroupCode)
-                .input('GroupName', sql.NVarChar, data.GroupName)
-                .input('ParentGroupID', sql.Int, data.ParentGroupID || null)
-                .input('GroupType', sql.NVarChar, data.GroupType)
-                .input('NatureOfAccount', sql.NVarChar, data.NatureOfAccount)
-                .input('OpeningBalance', sql.Decimal, data.OpeningBalance || 0)
-                .input('IsActive', sql.Bit, data.IsActive !== undefined ? data.IsActive : 1)
-                .input('Remarks', sql.NVarChar, data.Remarks || '')
-                .query(`
-                    INSERT INTO AccountGroups (
-                        GroupCode, GroupName, ParentGroupID, GroupType, 
-                        NatureOfAccount, OpeningBalance, IsActive, Remarks
-                    )
-                    VALUES (
-                        @GroupCode, @GroupName, @ParentGroupID, @GroupType,
-                        @NatureOfAccount, @OpeningBalance, @IsActive, @Remarks
-                    )
-                    SELECT SCOPE_IDENTITY() as GroupID
-                `);
-            return result.recordset[0];
-        } catch (err) {
-            throw err;
-        }
+        const pool = getPool();
+        const result = await pool.query(`
+            INSERT INTO "AccountGroups" (
+                "GroupCode", "GroupName", "MainGroupID", "ParentGroupID", "GroupType",
+                "NatureOfAccount", "OpeningBalance", "SrNo", "IsActive", "Remarks"
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            RETURNING "GroupID"
+        `, [
+            data.GroupCode,
+            data.GroupName,
+            data.MainGroupID ? Number(data.MainGroupID) : null,
+            data.ParentGroupID ? Number(data.ParentGroupID) : null,
+            data.GroupType || 'Assets',
+            data.NatureOfAccount || 'Debit',
+            data.OpeningBalance || 0,
+            Number(data.SrNo || 0),
+            toBool(data.IsActive, true),
+            data.Remarks || ''
+        ]);
+        return this.getById(result.rows[0].GroupID);
     }
 
     static async update(id, data) {
-        try {
-            const pool = getPool();
-            await pool.request()
-                .input('GroupID', sql.Int, id)
-                .input('GroupCode', sql.NVarChar, data.GroupCode)
-                .input('GroupName', sql.NVarChar, data.GroupName)
-                .input('ParentGroupID', sql.Int, data.ParentGroupID || null)
-                .input('GroupType', sql.NVarChar, data.GroupType)
-                .input('NatureOfAccount', sql.NVarChar, data.NatureOfAccount)
-                .input('OpeningBalance', sql.Decimal, data.OpeningBalance || 0)
-                .input('IsActive', sql.Bit, data.IsActive !== undefined ? data.IsActive : 1)
-                .input('Remarks', sql.NVarChar, data.Remarks || '')
-                .query(`
-                    UPDATE AccountGroups 
-                    SET GroupCode = @GroupCode,
-                        GroupName = @GroupName,
-                        ParentGroupID = @ParentGroupID,
-                        GroupType = @GroupType,
-                        NatureOfAccount = @NatureOfAccount,
-                        OpeningBalance = @OpeningBalance,
-                        IsActive = @IsActive,
-                        Remarks = @Remarks,
-                        ModifiedDate = GETDATE()
-                    WHERE GroupID = @GroupID
-                `);
-            return this.getById(id);
-        } catch (err) {
-            throw err;
-        }
+        const pool = getPool();
+        await pool.query(`
+            UPDATE "AccountGroups"
+            SET "GroupCode" = $2,
+                "GroupName" = $3,
+                "MainGroupID" = $4,
+                "ParentGroupID" = $5,
+                "GroupType" = $6,
+                "NatureOfAccount" = $7,
+                "OpeningBalance" = $8,
+                "SrNo" = $9,
+                "IsActive" = $10,
+                "Remarks" = $11,
+                "ModifiedDate" = NOW()
+            WHERE "GroupID" = $1
+        `, [
+            id,
+            data.GroupCode,
+            data.GroupName,
+            data.MainGroupID ? Number(data.MainGroupID) : null,
+            data.ParentGroupID ? Number(data.ParentGroupID) : null,
+            data.GroupType || 'Assets',
+            data.NatureOfAccount || 'Debit',
+            data.OpeningBalance || 0,
+            Number(data.SrNo || 0),
+            toBool(data.IsActive, true),
+            data.Remarks || ''
+        ]);
+        return this.getById(id);
     }
 
     static async delete(id) {
         try {
             const pool = getPool();
-            const result = await pool.request()
-                .input('GroupID', sql.Int, id)
-                .query(`
-                    DELETE FROM AccountGroups 
-                    WHERE GroupID = @GroupID
-                `);
-            if (result.rowsAffected[0] === 0) {
-                throw new Error('Record not found or already deleted');
-            }
+            const result = await pool.query(`DELETE FROM "AccountGroups" WHERE "GroupID" = $1`, [id]);
+            if (result.rowCount === 0) throw new Error('Record not found or already deleted');
             return true;
         } catch (err) {
-            // Check for foreign key constraint error
-            if (err.message && (err.message.includes('REFERENCE') || err.message.includes('foreign key'))) {
-                throw new Error('Cannot delete this Account Group because it has linked Account Info records. Please delete the child records first.');
+            if (err.code === '23503' || (err.message && err.message.toLowerCase().includes('foreign key'))) {
+                throw new Error('Cannot delete this Account Group because it has linked Account Ledger records.');
             }
             throw err;
         }
     }
 
     static async confirm(id) {
-        try {
-            const pool = getPool();
-            // First check if the column exists
-            const columnCheck = await pool.request().query(`
-                SELECT COUNT(*) as hasColumn FROM sys.columns 
-                WHERE Name = 'IsConfirmed' AND Object_ID = Object_ID('AccountGroups')
-            `);
-            
-            if (columnCheck.recordset[0].hasColumn > 0) {
-                // Column exists, update it
-                await pool.request()
-                    .input('GroupID', sql.Int, id)
-                    .query(`
-                        UPDATE AccountGroups 
-                        SET IsConfirmed = 1, ConfirmedDate = GETDATE(), ModifiedDate = GETDATE() 
-                        WHERE GroupID = @GroupID
-                    `);
-            } else {
-                // Column doesn't exist, just do a simple update
-                await pool.request()
-                    .input('GroupID', sql.Int, id)
-                    .query(`
-                        UPDATE AccountGroups 
-                        SET ModifiedDate = GETDATE() 
-                        WHERE GroupID = @GroupID
-                    `);
-            }
-            
-            // Fetch the updated record
-            const result = await pool.request()
-                .input('GroupID', sql.Int, id)
-                .query(`
-                    SELECT * FROM AccountGroups WHERE GroupID = @GroupID AND IsActive = 1
-                `);
-            return result.recordset[0];
-        } catch (err) {
-            // If column doesn't exist, try without it
-            if (err.message.includes('Invalid column name')) {
-                const pool = getPool();
-                await pool.request()
-                    .input('GroupID', sql.Int, id)
-                    .query(`
-                        UPDATE AccountGroups 
-                        SET ModifiedDate = GETDATE() 
-                        WHERE GroupID = @GroupID
-                    `);
-                const result = await pool.request()
-                    .input('GroupID', sql.Int, id)
-                    .query(`
-                        SELECT * FROM AccountGroups WHERE GroupID = @GroupID AND IsActive = 1
-                    `);
-                return result.recordset[0];
-            }
-            throw err;
-        }
+        const pool = getPool();
+        await pool.query(`UPDATE "AccountGroups" SET "ModifiedDate" = NOW() WHERE "GroupID" = $1`, [id]);
+        return this.getById(id);
     }
 }
 

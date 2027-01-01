@@ -1,48 +1,227 @@
-<div class="login-container">
-  <div class="login-box">
-    <div class="login-header">
-      <div class="login-icon">🔐</div>
-      <h1>Welcome Back</h1>
-      <p class="login-subtitle">Sign in to continue to your dashboard</p>
+<div class="login-shell">
+  <!-- Left Hero Panel -->
+  <section class="hero-panel">
+    <div class="hero-grid-pattern" aria-hidden="true"></div>
+    <div class="hero-glow glow-primary" aria-hidden="true"></div>
+    <div class="hero-glow glow-secondary" aria-hidden="true"></div>
+    <div class="hero-arcs" aria-hidden="true">
+      <span class="arc arc-1"></span>
+      <span class="arc arc-2"></span>
+      <span class="arc arc-3"></span>
     </div>
-    
-    <form>
-      <div class="form-group">
-        <input 
-          type="text" 
-          class="form-control"
-          [(ngModel)]="username" 
-          name="username"
-          placeholder="Username"
-          required>
-      </div>
 
-      <div class="form-group">
-        <input 
-          type="password" 
-          class="form-control"
-          [(ngModel)]="password" 
-          name="password"
-          placeholder="Password"
-          required>
-      </div>
-
-      <button class="btn-login" [disabled]="loading" (click)="onSubmit()">
-        <span *ngIf="!loading">Sign In</span>
-        <span *ngIf="loading" class="spinner"></span>
-      </button>
-
-      <div *ngIf="error" class="alert alert-danger">
-        {{ error }}
-      </div>
-
-      <div class="demo-credentials">
-        <p>📋 Demo credentials: <strong>admin</strong> / <strong>you&#64;123</strong></p>
-      </div>
-    </form>
-
-    <div class="login-footer">
-      <p>© 2025 AccSmart</p>
+    <div class="hero-brand">
+      <app-brand-logo
+        theme="dark"
+        size="lg"
+        [showText]="true"
+        [showTagline]="true"
+        tagline="Smart Business. Complete Control.">
+      </app-brand-logo>
     </div>
-  </div>
+
+    <div class="hero-content">
+      <div class="status-pill">
+        <span class="status-dot"></span>
+        <span>BizNex ERP · Smart Business. Complete Control.</span>
+      </div>
+
+      <h1 class="hero-title">
+        Financial clarity,<br />
+        built for <span class="title-accent">modern teams.</span>
+      </h1>
+      <p class="hero-description">
+        One unified workspace for ledgers, vouchers, purchase billing, inventory,
+        Power BI analytics, role-based access, and complete audit trails.
+      </p>
+
+      <!-- Sleek Glassmorphic Capability Snapshot -->
+      <div class="preview-card" aria-hidden="true">
+        <div class="preview-top">
+          <div class="preview-dots">
+            <span></span><span></span><span></span>
+          </div>
+          <span class="preview-label">BizNex Live Workspace</span>
+        </div>
+        <div class="preview-metrics">
+          <div class="pm-item">
+            <span class="pm-icon pm-teal"><i class="bi bi-journal-check"></i></span>
+            <div class="pm-text">
+              <strong>General Ledger</strong>
+              <small>Daybook · Trial Balance · P&amp;L</small>
+            </div>
+            <span class="pm-badge">LIVE</span>
+          </div>
+          <div class="pm-item">
+            <span class="pm-icon pm-sky"><i class="bi bi-clock-history"></i></span>
+            <div class="pm-text">
+              <strong>Auto Audit Trail</strong>
+              <small>23 tables · Before/After diffs</small>
+            </div>
+            <span class="pm-badge pm-badge-amber">ACTIVE</span>
+          </div>
+          <div class="pm-item">
+            <span class="pm-icon pm-emerald"><i class="bi bi-bar-chart-line"></i></span>
+            <div class="pm-text">
+              <strong>Power BI &amp; RBAC</strong>
+              <small>7 BI Views · Role Permissions</small>
+            </div>
+            <span class="pm-badge">READY</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-highlights">
+        <div class="highlight-item">
+          <i class="bi bi-database-check"></i>
+          <span>PostgreSQL 17</span>
+        </div>
+        <div class="highlight-item">
+          <i class="bi bi-shield-lock"></i>
+          <span>Salted Scrypt Auth</span>
+        </div>
+        <div class="highlight-item">
+          <i class="bi bi-phone"></i>
+          <span>Web &amp; Mobile</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-footer">
+      <span>© {{ currentYear }} BizNex ERP</span>
+      <span class="footer-sep">•</span>
+      <span>Smart Business. Complete Control.</span>
+    </div>
+  </section>
+
+  <!-- Right Form Panel -->
+  <section class="form-panel">
+    <div class="form-card">
+      <!-- Mobile Brand Lockup -->
+      <div class="mobile-brand">
+        <app-brand-logo
+          theme="light"
+          size="md"
+          [showText]="true"
+          [showTagline]="true"
+          tagline="Smart Business. Complete Control.">
+        </app-brand-logo>
+      </div>
+
+      <div class="form-header">
+        <span class="form-eyebrow">
+          <i class="bi bi-shield-check"></i>
+          Secure Sign In
+        </span>
+        <h2>Welcome back</h2>
+        <p class="form-subtitle">Enter your credentials to access your BizNex ERP workspace.</p>
+      </div>
+
+      <form (ngSubmit)="onSubmit()" novalidate>
+        <div class="field-group">
+          <label for="login-username">Username</label>
+          <div class="input-icon-wrap">
+            <i class="bi bi-person input-icon"></i>
+            <input
+              id="login-username"
+              type="text"
+              class="field-input has-icon"
+              [(ngModel)]="username"
+              name="username"
+              placeholder="Enter your username"
+              autocomplete="username"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="label-row">
+            <label for="login-password">Password</label>
+            <a routerLink="/forgot-password" class="forgot-link">Forgot password?</a>
+          </div>
+          <div class="input-icon-wrap">
+            <i class="bi bi-lock input-icon"></i>
+            <input
+              id="login-password"
+              [type]="showPassword ? 'text' : 'password'"
+              class="field-input has-icon has-toggle"
+              [(ngModel)]="password"
+              name="password"
+              placeholder="Enter your password"
+              autocomplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              class="toggle-password"
+              (click)="togglePassword()"
+              [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+              [title]="showPassword ? 'Hide password' : 'Show password'">
+              <i class="bi" [class.bi-eye]="!showPassword" [class.bi-eye-slash]="showPassword"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="options-row">
+          <label class="remember-check">
+            <input type="checkbox" [(ngModel)]="rememberMe" name="rememberMe" />
+            <span>Remember username</span>
+          </label>
+        </div>
+
+        <div *ngIf="showForgotInfo" class="login-alert alert-info">
+          <i class="bi bi-info-circle-fill"></i>
+          <span>Contact your BizNex ERP administrator to reset your password via <strong>Admin → Security → User Access</strong>.</span>
+        </div>
+
+        <div *ngIf="error" class="login-alert alert-error" role="alert">
+          <i class="bi bi-exclamation-circle-fill"></i>
+          <span>{{ error }}</span>
+        </div>
+
+        <button type="submit" class="btn-signin" [disabled]="loading">
+          <span *ngIf="!loading" class="btn-inner">
+            <span>Sign in to BizNex ERP</span>
+            <i class="bi bi-arrow-right"></i>
+          </span>
+          <span *ngIf="loading" class="btn-inner">
+            <span class="spinner"></span>
+            <span>Authenticating...</span>
+          </span>
+        </button>
+      </form>
+
+      <div class="demo-panel">
+        <span class="demo-label">Quick demo access</span>
+        <div class="demo-chips">
+          <button
+            type="button"
+            class="demo-chip"
+            (click)="fillDemoCredentials('admin', 'you@123')">
+            <div class="chip-top">
+              <span class="chip-role">Admin</span>
+              <span class="chip-hint">Full Access</span>
+            </div>
+            <span class="chip-creds">admin / you&#64;123</span>
+          </button>
+          <button
+            type="button"
+            class="demo-chip"
+            (click)="fillDemoCredentials('user', 'user123')">
+            <div class="chip-top">
+              <span class="chip-role chip-viewer">Viewer</span>
+              <span class="chip-hint">Read Only</span>
+            </div>
+            <span class="chip-creds">user / user123</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="security-note">
+        <i class="bi bi-lock-fill"></i>
+        <span>Protected by encrypted sessions &amp; automatic audit logging</span>
+      </div>
+    </div>
+  </section>
 </div>

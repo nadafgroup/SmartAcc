@@ -1,21 +1,80 @@
-<div class="layout-container">
-  <app-navbar 
+<div class="layout-container" [class.sidebar-collapsed]="sidebarCollapsed">
+  <!-- Full-Width Top Navbar (RTO Agent / DSSERP Modern Style) -->
+  <app-navbar
+    [activeMenu]="activeMenu"
+    [sidebarOpen]="sidebarOpen"
+    [financialYears]="financialYears"
+    [selectedYear]="selectedYear"
     (menuSelected)="onMenuSelected($event)"
+    (yearChanged)="onYearChanged($event)"
     (toggleSidebar)="onToggleSidebar()"
-    [sidebarOpen]="sidebarOpen">
+    (openModules)="toggleModulesDrawer()">
   </app-navbar>
-  
+
+  <!-- Body: Dark Sidebar + Light Content Area -->
   <div class="layout-body">
-    <app-sidebar 
-      [activeMenu]="activeMenu" 
+    <app-sidebar
+      [activeMenu]="activeMenu"
       [isOpen]="sidebarOpen"
+      [isCollapsed]="sidebarCollapsed"
       (closeSidebar)="onSidebarClose()">
     </app-sidebar>
-    
-    <div class="main-content">
-      <div class="content-wrapper">
-        <router-outlet></router-outlet>
-      </div>
+
+    <div class="layout-main">
+      <main class="main-content">
+        <div class="content-wrapper">
+          <router-outlet></router-outlet>
+        </div>
+      </main>
+
+      <footer class="layout-footer">
+        <div class="footer-left">
+          <span class="footer-brand">BizNex ERP</span>
+          <span class="footer-copy">© 2027 BizNex ERP · Smart Business. Complete Control.</span>
+        </div>
+        <div class="footer-right">
+          Powered by <a href="javascript:void(0)" class="footer-link">BizNex Cloud</a>
+        </div>
+      </footer>
     </div>
   </div>
+
+  <!-- Right-Hand Slide-Over "Modules & Settings" Drawer -->
+  <div class="drawer-backdrop" [class.visible]="modulesDrawerOpen" (click)="closeModulesDrawer()"></div>
+  <aside class="modules-drawer" [class.open]="modulesDrawerOpen" aria-label="Modules and Settings">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <i class="bi bi-sliders drawer-title-icon"></i>
+        <h3>Modules &amp; Settings</h3>
+      </div>
+      <button type="button" class="drawer-close" (click)="closeModulesDrawer()" aria-label="Close drawer">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="drawer-section-label">
+        <i class="bi bi-grid"></i>
+        <span>WORKSPACES</span>
+      </div>
+
+      <div class="workspace-list">
+        <button
+          type="button"
+          class="workspace-card"
+          *ngFor="let ws of workspaces"
+          [class.active]="activeMenu === ws.id"
+          (click)="onMenuSelected(ws.id)">
+          <div class="ws-icon">
+            <i [class]="'bi ' + ws.icon"></i>
+          </div>
+          <div class="ws-text">
+            <span class="ws-title">{{ ws.title }}</span>
+            <span class="ws-subtitle">{{ ws.subtitle }}</span>
+          </div>
+          <i class="bi bi-chevron-right ws-arrow"></i>
+        </button>
+      </div>
+    </div>
+  </aside>
 </div>

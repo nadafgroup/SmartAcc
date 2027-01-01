@@ -32,7 +32,7 @@ export interface DropdownItem {
 })
 export class PrimaryGroupService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:3000/api/primary-groups';
+  private apiUrl = '/api/primary-groups';
 
   getAll(): Observable<any> {
     return this.http.get<any>(this.apiUrl);

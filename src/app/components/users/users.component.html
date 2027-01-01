@@ -13,50 +13,45 @@
   </div>
 
   <!-- Main Card -->
-  <div class="card-modern">
-    <div class="card-header">
-      <h4>
-        <i class="bi bi-people-fill"></i>
-        User Management
-        <span class="badge-count">{{ users.length }} Users</span>
-      </h4>
-    </div>
 
-    <!-- Action Toolbar -->
-    <div class="action-toolbar">
-      <button class="btn-action-toolbar btn-add" (click)="toggleForm()" [disabled]="showForm" title="Add New Record">
-        <i class="bi bi-plus-circle-fill"></i> Add
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-edit" (click)="onEdit()" [disabled]="!selectedRowId || showForm" title="Edit Selected Record">
-        <i class="bi bi-pencil-fill"></i> Edit
-      </button>
-      <button class="btn-action-toolbar btn-delete" (click)="deleteSelected()" [disabled]="!selectedRowId || showForm" title="Delete Selected Record">
-        <i class="bi bi-trash-fill"></i> Delete
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-print" (click)="onPrint()" [disabled]="showForm" title="Print Record">
-        <i class="bi bi-printer-fill"></i> Print
-      </button>
-      <button class="btn-action-toolbar btn-attach" (click)="onAttach()" [disabled]="showForm" title="Attach File">
-        <i class="bi bi-paperclip"></i> Attach
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-confirm" (click)="onConfirm()" [disabled]="!selectedRowId || !showForm" title="Confirm Record">
-        <i class="bi bi-check-circle-fill"></i> Confirm
-      </button>
-      <button class="btn-action-toolbar btn-undo" (click)="onUndo()" [disabled]="!showForm" title="Undo Last Action">
-        <i class="bi bi-arrow-counterclockwise"></i> Undo
-      </button>
-      <div class="toolbar-divider"></div>
-      <button class="btn-action-toolbar btn-close" (click)="onClose()" title="Close Form">
-        <i class="bi bi-x-circle-fill"></i> Close
-      </button>
-    </div>
+  <!-- LIST VIEW (DSSERP Data Grid Style) -->
+  <app-dss-grid
+    *ngIf="!showForm"
+    title="Users"
+    [rows]="users"
+    [columns]="gridColumns"
+    idKey="UserID"
+    [loading]="loading"
+    [selectedId]="selectedRowId"
+    [showStatusFilter]="true"
+    statusKey="IsActive"
+    noticeTitle="Security reminder"
+    noticeText="Review user roles and active status carefully before granting or revoking system access."
+    (addNew)="startNewRecord()"
+    (editRow)="editUser($event)"
+    (deleteRow)="deleteUser($event.UserID)"
+    (rowSelect)="selectRow($event.UserID)">
+  </app-dss-grid>
 
-    <div class="card-body">
-      <!-- Form Section -->
-      <div *ngIf="showForm" class="form-section">
+  <!-- NEW / EDIT FORM VIEW (DSSERP Entry Page Style) -->
+  <div *ngIf="showForm" class="dss-edit-page">
+    <app-dss-toolbar
+      title="User Information"
+      [disableNew]="!isEditMode"
+      [showEdit]="false"
+      [showAttach]="true"
+      [saving]="loading"
+      [disableSave]="loading"
+      (newClick)="startNewRecord()"
+      (saveClick)="onSubmit()"
+      (undoClick)="onUndo()"
+      (printClick)="onPrint()"
+      (attachClick)="onAttach()"
+      (closeClick)="closeEditForm()">
+    </app-dss-toolbar>
+
+    <div class="dss-edit-body">
+      <div class="form-section">
         <h5>
           <i class="bi" [class.bi-pencil-square]="isEditMode" [class.bi-plus-circle]="!isEditMode"></i>
           {{ isEditMode ? 'Edit' : 'Add New' }} User
@@ -174,150 +169,9 @@
             </div>
 
             <div class="col-12">
-              <div class="form-actions mt-4">
-                <button type="submit" class="btn btn-primary" [disabled]="loading">
-                  <i class="bi" [class.bi-save]="!loading" [class.bi-hourglass-split]="loading"></i>
-                  {{ loading ? 'Saving...' : (isEditMode ? 'Update' : 'Save') }}
-                </button>
-                <button type="button" class="btn btn-secondary ms-2" (click)="cancel()">
-                  <i class="bi bi-x-circle"></i> Cancel
-                </button>
-              </div>
             </div>
           </div>
         </form>
-      </div>
-
-      <!-- Filter Bar -->
-      <div class="filter-bar" *ngIf="!showForm">
-        <div class="filter-input-group">
-          <i class="bi bi-search"></i>
-          <input type="text" class="filter-input" placeholder="Search by Code, Username, or Name..." 
-                 [(ngModel)]="searchTerm" (input)="applyFilter()">
-          <button *ngIf="searchTerm" class="filter-clear" (click)="searchTerm=''; applyFilter()">
-            <i class="bi bi-x-circle-fill"></i>
-          </button>
-        </div>
-        <span class="filter-count" *ngIf="filteredUsers.length !== users.length">
-          Showing {{ filteredUsers.length }} of {{ users.length }} records
-        </span>
-      </div>
-
-      <!-- Table -->
-      <div class="table-responsive">
-        <div *ngIf="loading && !showForm" class="text-center py-5">
-          <div class="spinner-modern"></div>
-          <p class="text-muted mt-3">Loading users...</p>
-        </div>
-        
-        <!-- Desktop Table View -->
-        <table class="table-modern desktop-view" *ngIf="!loading">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>User Code</th>
-              <th>Username</th>
-              <th>Full Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Department</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let user of filteredUsers; let i = index"
-                [class.selected-row]="selectedRowId === user.UserID"
-                (click)="selectRow(user.UserID!)">
-              <td>{{ i + 1 }}</td>
-              <td><strong>{{ user.UserCode }}</strong></td>
-              <td>{{ user.Username }}</td>
-              <td>{{ user.FullName }}</td>
-              <td>{{ user.Email || '-' }}</td>
-              <td><span class="badge badge-type">{{ user.Role }}</span></td>
-              <td>{{ user.Department || '-' }}</td>
-              <td>
-                <span class="badge" [class.badge-active]="user.IsActive"
-                                   [class.badge-inactive]="!user.IsActive">
-                  <span class="status-dot" [class.active]="user.IsActive" [class.inactive]="!user.IsActive"></span>
-                  {{ user.IsActive ? 'Active' : 'Inactive' }}
-                </span>
-                <span *ngIf="user.IsLocked" class="badge badge-danger ms-1">🔒</span>
-              </td>
-              <td (click)="$event.stopPropagation()">
-                <button class="btn-action btn-edit" (click)="editUser(user)" title="Edit">
-                  <i class="bi bi-pencil-fill"></i>
-                </button>
-                <button class="btn-action btn-delete" (click)="deleteUser(user.UserID!)" title="Delete">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
-              </td>
-            </tr>
-            <tr *ngIf="filteredUsers.length === 0">
-              <td colspan="9" class="text-center py-5">
-                <i class="bi bi-inbox" style="font-size: 2rem; color: #a0aec0;"></i>
-                <p class="text-muted mt-2">No users found. Click "Add" to create one.</p>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <!-- Mobile Card View -->
-        <div class="mobile-cards" *ngIf="!loading">
-          <div *ngIf="filteredUsers.length === 0" class="text-center py-5">
-            <i class="bi bi-inbox" style="font-size: 2rem; color: #a0aec0;"></i>
-            <p class="text-muted mt-2">No users found.</p>
-          </div>
-          <div class="user-card" *ngFor="let user of filteredUsers; let i = index"
-               [class.selected-card]="selectedRowId === user.UserID"
-               (click)="selectRow(user.UserID!)">
-            <div class="card-header-row">
-              <span class="card-index">#{{ i + 1 }}</span>
-              <span class="card-code"><strong>{{ user.UserCode }}</strong></span>
-              <div class="card-actions" (click)="$event.stopPropagation()">
-                <button class="btn-action btn-edit" (click)="editUser(user)" title="Edit">
-                  <i class="bi bi-pencil-fill"></i>
-                </button>
-                <button class="btn-action btn-delete" (click)="deleteUser(user.UserID!)" title="Delete">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
-              </div>
-            </div>
-            <div class="card-body-row">
-              <div class="card-field">
-                <span class="field-label">Username</span>
-                <span class="field-value">{{ user.Username }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Full Name</span>
-                <span class="field-value">{{ user.FullName }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Email</span>
-                <span class="field-value">{{ user.Email || '-' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Role</span>
-                <span class="field-value"><span class="badge badge-type">{{ user.Role }}</span></span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Department</span>
-                <span class="field-value">{{ user.Department || '-' }}</span>
-              </div>
-              <div class="card-field">
-                <span class="field-label">Status</span>
-                <span class="field-value">
-                  <span class="badge" [class.badge-active]="user.IsActive"
-                                     [class.badge-inactive]="!user.IsActive">
-                    <span class="status-dot" [class.active]="user.IsActive" [class.inactive]="!user.IsActive"></span>
-                    {{ user.IsActive ? 'Active' : 'Inactive' }}
-                  </span>
-                  <span *ngIf="user.IsLocked" class="badge badge-danger ms-1">🔒 Locked</span>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   </div>

@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
+import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
-import { HttpClientModule } from '@angular/common/http';
 import { ProductsService } from '../../services/products.service.js';
 
 interface Product {
@@ -19,13 +20,51 @@ interface Product {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-products',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule, HttpClientModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule, DssGridComponent, DssToolbarComponent],
   templateUrl: './products.component.html',
   styleUrls: ['./products.component.scss']
 })
 export class ProductsComponent implements OnInit {
+  gridColumns: DssGridColumn[] = [
+      {
+          "key": "ProductCode",
+          "label": "Product Code",
+          "width": "125px"
+      },
+      {
+          "key": "ProductName",
+          "label": "Product Name",
+          "width": "210px"
+      },
+      {
+          "key": "Category",
+          "label": "Category",
+          "type": "badge",
+          "width": "130px"
+      },
+      {
+          "key": "Price",
+          "label": "Price",
+          "type": "currency",
+          "width": "115px"
+      },
+      {
+          "key": "StockQuantity",
+          "label": "Stock Qty",
+          "type": "number",
+          "width": "100px"
+      },
+      {
+          "key": "IsActive",
+          "label": "Status",
+          "type": "status",
+          "width": "90px"
+      }
+  ];
+
   products: Product[] = [];
   filteredProducts: Product[] = [];
   selectedRowId: number | null = null;
@@ -363,5 +402,23 @@ export class ProductsComponent implements OnInit {
     this.selectedRowId = null;
     this.isFormFilled = false;
     this.router.navigate(['/dashboard']);
+  }
+
+  closeEditForm(): void {
+    this.showForm = false;
+    this.isEditMode = false;
+    this.selectedRowId = null;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+  }
+
+  startNewRecord(): void {
+    this.selectedRowId = null;
+    this.isEditMode = false;
+    if (typeof (this as any).resetForm === 'function') {
+      (this as any).resetForm();
+    }
+    this.showForm = true;
   }
 }

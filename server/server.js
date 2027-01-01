@@ -1,10 +1,12 @@
+const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
 const { connectDB } = require('./config/database');
 
 const app = express();
-const PORT = 3000;
+const PORT = parseInt(process.env.PORT || '3000', 10);
 
 // Middleware
 app.use(cors());
@@ -22,10 +24,33 @@ const openingBalanceRoutes = require('./routes/openingBalanceRoutes');
 const branchRoutes = require('./routes/branchRoutes');
 const financialYearRoutes = require('./routes/financialYearRoutes');
 const primaryGroupRoutes = require('./routes/primaryGroupRoutes');
+const mainGroupRoutes = require('./routes/mainGroupRoutes');
 const districtRoutes = require('./routes/districtRoutes');
 const talukaRoutes = require('./routes/talukaRoutes');
 const placeRoutes = require('./routes/placeRoutes');
 const stateRoutes = require('./routes/stateRoutes');
+const unitRoutes = require('./routes/unitRoutes');
+const taxRateRoutes = require('./routes/taxRateRoutes');
+const voucherRoutes = require('./routes/voucherRoutes');
+const purchaseInvoiceRoutes = require('./routes/purchaseInvoiceRoutes');
+const {
+    purchaseOrderRoutes,
+    purchaseInwardRoutes,
+    purchaseReturnRoutes,
+    otherPurchaseRoutes
+} = require('./routes/purchaseCycleRoutes');
+const {
+    batchRoutes,
+    salesOrderRoutes,
+    deliveryChallanRoutes,
+    salesInvoiceRoutes,
+    salesReturnRoutes,
+    otherSaleRoutes
+} = require('./routes/salesCycleRoutes');
+const reportRoutes = require('./routes/reportRoutes');
+const printRoutes = require('./routes/printRoutes');
+const securityRoutes = require('./routes/securityRoutes');
+const { configRouter, gstRouter } = require('./routes/gstComplianceRoutes');
 
 console.log('✅ State routes loaded');
 console.log('✅ District routes loaded');
@@ -42,20 +67,56 @@ app.use('/api/opening-balance', openingBalanceRoutes);
 app.use('/api/branches', branchRoutes);
 app.use('/api/financial-years', financialYearRoutes);
 app.use('/api/primary-groups', primaryGroupRoutes);
+app.use('/api/main-groups', mainGroupRoutes);
 app.use('/api/states', stateRoutes);
 app.use('/api/districts', districtRoutes);
 app.use('/api/talukas', talukaRoutes);
 app.use('/api/places', placeRoutes);
+app.use('/api/units', unitRoutes);
+app.use('/api/tax-rates', taxRateRoutes);
+app.use('/api/vouchers', voucherRoutes);
+app.use('/api/purchase-invoices', purchaseInvoiceRoutes);
+app.use('/api/purchase-orders', purchaseOrderRoutes);
+app.use('/api/purchase-inwards', purchaseInwardRoutes);
+app.use('/api/purchase-returns', purchaseReturnRoutes);
+app.use('/api/other-purchases', otherPurchaseRoutes);
+app.use('/api/product-batches', batchRoutes);
+app.use('/api/sales-orders', salesOrderRoutes);
+app.use('/api/delivery-challans', deliveryChallanRoutes);
+app.use('/api/sales-invoices', salesInvoiceRoutes);
+app.use('/api/sales-returns', salesReturnRoutes);
+app.use('/api/other-sales', otherSaleRoutes);
+app.use('/api/reports', reportRoutes);
+app.use('/api/print', printRoutes);
+app.use('/api/security', securityRoutes);
+app.use('/api/config', configRouter);
+app.use('/api/gst', gstRouter);
+
+const { getGodowns } = require('./models/ErpCalcHelper');
+app.get('/api/godowns', async (req, res) => {
+    try { res.json({ success: true, data: await getGodowns() }); }
+    catch (err) { res.status(500).json({ success: false, message: err.message }); }
+});
 
 // Health check
 app.get('/api/health', (req, res) => {
     res.json({ 
         status: 'OK', 
-        message: 'AccSmart API is running',
-        server: 'SQL Server 2008 R2',
+        message: 'BizNex ERP API is running',
+        server: 'PostgreSQL',
         timestamp: new Date().toISOString()
     });
 });
+
+// Serve built Angular frontend (production / single-server deploy on Render, Railway, etc.)
+const distDir = path.resolve(__dirname, '../dist/accsmart/browser');
+if (fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.get(/^(?!\/api(?:\/|$)).*/, (req, res) => {
+        res.sendFile(path.join(distDir, 'index.html'));
+    });
+    console.log(`✅ Serving Angular build from ${distDir}`);
+}
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -71,8 +132,8 @@ app.use((err, req, res, next) => {
 async function startServer() {
     try {
         await connectDB();
-        app.listen(PORT, () => {
-            console.log(`\n🚀 AccSmart Server running on http://localhost:${PORT}`);
+        app.listen(PORT, '0.0.0.0', () => {
+            console.log(`\n🚀 BizNex ERP Server running on http://0.0.0.0:${PORT}`);
             console.log(`📊 API URL: http://localhost:${PORT}/api`);
             console.log(`🔐 Auth URL: http://localhost:${PORT}/api/auth`);
             console.log(`👤 Users URL: http://localhost:${PORT}/api/users`);
