@@ -1,0 +1,20 @@
+{
+  "name": "BizNex ERP — Smart Business. Complete Control.",
+  "short_name": "BizNex ERP",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b3b49",
+  "theme_color": "#0d9488",
+  "icons": [
+    {
+      "src": "icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
