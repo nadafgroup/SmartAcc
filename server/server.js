@@ -55,6 +55,7 @@ const securityRoutes = require('./routes/securityRoutes');
 const { configRouter, gstRouter } = require('./routes/gstComplianceRoutes');
 const financeNoteRoutes = require('./routes/financeNoteRoutes');
 const salesQuotationRoutes = require('./routes/salesQuotationRoutes');
+const { branchSalesRoutes, branchPurchaseRoutes } = require('./routes/branchTradeRoutes');
 
 console.log('✅ State routes loaded');
 console.log('✅ District routes loaded');
@@ -97,6 +98,8 @@ app.use('/api/config', configRouter);
 app.use('/api/gst', gstRouter);
 app.use('/api/finance-notes', financeNoteRoutes);
 app.use('/api/sales-quotations', salesQuotationRoutes);
+app.use('/api/branch-sales', branchSalesRoutes);
+app.use('/api/branch-purchases', branchPurchaseRoutes);
 
 const { getGodowns } = require('./models/ErpCalcHelper');
 app.get('/api/godowns', async (req, res) => {

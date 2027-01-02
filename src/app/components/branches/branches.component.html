@@ -92,6 +92,17 @@
             </div>
 
             <div class="col-md-4 col-sm-6">
+              <label class="form-label">GSTIN (Branch Registration No.)</label>
+              <input type="text" class="form-control text-uppercase" formControlName="GSTIN" maxlength="15"
+                     placeholder="e.g., 27AAAAA0000A1Z5">
+              <div *ngIf="branchForm.get('GSTIN')?.invalid && branchForm.get('GSTIN')?.touched"
+                   class="text-danger small">
+                <i class="bi bi-exclamation-circle"></i> Up to 15 alphanumeric characters
+              </div>
+              <small class="text-muted">Same GSTIN = No GST transfer · Different GSTIN = Taxable GST supply.</small>
+            </div>
+
+            <div class="col-md-4 col-sm-6">
               <label class="form-label">Contact Person</label>
               <input type="text" class="form-control" formControlName="ContactPerson" 
                      placeholder="Contact person name">
@@ -109,7 +120,7 @@
                      placeholder="Mobile number">
             </div>
 
-            <div class="col-md-6 col-sm-12">
+            <div class="col-md-8 col-sm-12">
               <label class="form-label">Email</label>
               <input type="email" class="form-control" formControlName="Email" 
                      placeholder="email@example.com">

@@ -99,7 +99,8 @@ export class SidebarComponent implements OnChanges {
             { id: 'purchase-order', label: 'Purchase Orders', icon: 'bi-file-earmark-text', route: '/purchase/order' },
             { id: 'purchase-inward', label: 'Goods Receipt (GRN)', icon: 'bi-box-arrow-in-down', route: '/purchase/inward' },
             { id: 'purchase-invoice', label: 'Purchase Invoices', icon: 'bi-receipt', route: '/purchase/invoice' },
-            { id: 'purchase-return', label: 'Purchase Returns (Debit Note)', icon: 'bi-arrow-return-left', route: '/purchase/return' }
+            { id: 'purchase-return', label: 'Purchase Returns (Debit Note)', icon: 'bi-arrow-return-left', route: '/purchase/return' },
+            { id: 'branch-purchase', label: 'Branch Purchase', icon: 'bi-building-down', route: '/purchase/branch' }
           ]
         },
         {
@@ -138,6 +139,7 @@ export class SidebarComponent implements OnChanges {
             { id: 'delivery-challan', label: 'Delivery Challans (DC)', icon: 'bi-truck', route: '/sales/challan' },
             { id: 'sales-invoice', label: 'Sales Invoices', icon: 'bi-receipt', route: '/sales/invoice' },
             { id: 'sales-return', label: 'Sales Returns (Credit Note)', icon: 'bi-arrow-return-right', route: '/sales/return' },
+            { id: 'branch-sales', label: 'Branch Sales', icon: 'bi-building-up', route: '/sales/branch' },
             { id: 'einvoice-eway', label: 'E-Invoice & E-Way Hub', icon: 'bi-qr-code-scan', route: '/sales/einvoice-eway' }
           ]
         },

@@ -7,6 +7,7 @@ export interface Branch {
   FirmID: number;
   Code: string;
   Name: string;
+  GSTIN?: string;
   Address1?: string;
   Address2?: string;
   Place?: string;

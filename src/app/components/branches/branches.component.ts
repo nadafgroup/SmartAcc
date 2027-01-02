@@ -44,6 +44,11 @@ export class BranchesComponent implements OnInit {
           "width": "120px"
       },
       {
+          "key": "GSTIN",
+          "label": "GSTIN",
+          "width": "155px"
+      },
+      {
           "key": "IsActive",
           "label": "Status",
           "type": "status",
@@ -75,6 +80,7 @@ export class BranchesComponent implements OnInit {
       FirmID: ['', Validators.required],
       Code: ['', [Validators.required, Validators.maxLength(50)]],
       Name: ['', [Validators.required, Validators.maxLength(200)]],
+      GSTIN: ['', [Validators.maxLength(15), Validators.pattern(/^[0-9A-Za-z]{0,15}$/)]],
       Address1: [''],
       Address2: [''],
       Place: [''],
@@ -133,6 +139,7 @@ export class BranchesComponent implements OnInit {
     this.filteredBranches = this.branches.filter(branch =>
       branch.Code?.toLowerCase().includes(term) ||
       branch.Name?.toLowerCase().includes(term) ||
+      branch.GSTIN?.toLowerCase().includes(term) ||
       branch.FirmName?.toLowerCase().includes(term) ||
       branch.Place?.toLowerCase().includes(term)
     );
@@ -167,7 +174,10 @@ export class BranchesComponent implements OnInit {
     }
 
     this.loading = true;
-    const branchData = this.branchForm.value;
+    const branchData = {
+      ...this.branchForm.value,
+      GSTIN: (this.branchForm.value.GSTIN || '').toString().trim().toUpperCase()
+    };
 
     if (this.isEditMode && this.selectedBranchId) {
       this.branchService.update(this.selectedBranchId, branchData).subscribe({
@@ -225,6 +235,7 @@ export class BranchesComponent implements OnInit {
       FirmID: branch.FirmID,
       Code: branch.Code,
       Name: branch.Name,
+      GSTIN: branch.GSTIN || '',
       Address1: branch.Address1 || '',
       Address2: branch.Address2 || '',
       Place: branch.Place || '',

@@ -125,6 +125,10 @@ export const routes: Routes = [
         path: 'purchase/other',
         loadComponent: () => import('./components/purchase/other-purchase.component').then((m) => m.OtherPurchaseComponent)
       },
+      {
+        path: 'purchase/branch',
+        loadComponent: () => import('./components/purchase/branch-purchase.component').then((m) => m.BranchPurchaseComponent)
+      },
       // Sales (Trading & Non-Trading)
       {
         path: 'sales/quotation',
@@ -149,6 +153,10 @@ export const routes: Routes = [
       {
         path: 'sales/other',
         loadComponent: () => import('./components/sales/other-sales.component').then((m) => m.OtherSalesComponent)
+      },
+      {
+        path: 'sales/branch',
+        loadComponent: () => import('./components/sales/branch-sales.component').then((m) => m.BranchSalesComponent)
       },
       {
         path: 'sales/einvoice-eway',

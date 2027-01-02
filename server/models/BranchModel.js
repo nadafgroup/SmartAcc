@@ -38,15 +38,16 @@ class BranchModel {
         const pool = getPool();
         const result = await pool.query(`
             INSERT INTO "Branches" (
-                "FirmID", "Code", "Name", "Address1", "Address2", "Place", "State", "Pincode",
+                "FirmID", "Code", "Name", "GSTIN", "Address1", "Address2", "Place", "State", "Pincode",
                 "Phone", "Mobile", "Email", "ContactPerson", "IsActive", "CreatedBy"
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
             RETURNING "BranchID"
         `, [
             data.FirmID,
             data.Code,
             data.Name,
+            (data.GSTIN || '').toString().trim().toUpperCase().slice(0, 15),
             data.Address1 || '',
             data.Address2 || '',
             data.Place || '',
@@ -69,16 +70,17 @@ class BranchModel {
             SET "FirmID" = $2,
                 "Code" = $3,
                 "Name" = $4,
-                "Address1" = $5,
-                "Address2" = $6,
-                "Place" = $7,
-                "State" = $8,
-                "Pincode" = $9,
-                "Phone" = $10,
-                "Mobile" = $11,
-                "Email" = $12,
-                "ContactPerson" = $13,
-                "IsActive" = $14,
+                "GSTIN" = $5,
+                "Address1" = $6,
+                "Address2" = $7,
+                "Place" = $8,
+                "State" = $9,
+                "Pincode" = $10,
+                "Phone" = $11,
+                "Mobile" = $12,
+                "Email" = $13,
+                "ContactPerson" = $14,
+                "IsActive" = $15,
                 "ModifiedDate" = NOW()
             WHERE "BranchID" = $1
         `, [
@@ -86,6 +88,7 @@ class BranchModel {
             data.FirmID,
             data.Code,
             data.Name,
+            (data.GSTIN || '').toString().trim().toUpperCase().slice(0, 15),
             data.Address1 || '',
             data.Address2 || '',
             data.Place || '',
