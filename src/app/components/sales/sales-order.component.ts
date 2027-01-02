@@ -133,7 +133,7 @@ export class SalesOrderComponent implements OnInit {
     this.charges = [];
     this.error = '';
     this.showForm = true;
-    this.salesCycle.getNextSONo().subscribe({ next: (r) => this.header.DocNo = r.data?.SONo || '' });
+    this.salesCycle.getNextSONo().subscribe({ next: (r) => { if (!this.header._billingManaged) this.header.DocNo = r.data?.SONo || ''; } });
   }
 
   viewOrder(row: any): void {

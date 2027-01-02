@@ -147,6 +147,11 @@ import { AccountPickerComponent } from '../../shared/account-picker/account-pick
                 <label class="form-check fw-semibold mb-0"><input class="form-check-input" type="checkbox" [(ngModel)]="cfg.BillCashCredit" /> Cash / Credit</label>
                 <label class="form-check fw-semibold mb-0"><input class="form-check-input" type="checkbox" [(ngModel)]="cfg.SalesRateInclGST" /> Sales Rate Incl. GST</label>
               </div>
+              <div class="col-12 small text-muted pt-1">
+                <i class="bi bi-info-circle"></i>
+                <strong>Dept. Wise</strong> adds Department selector &amp; FY numbering (e.g. <code>R-PINV-0001</code>) on Purchase Inward/Invoice/Return/Other and Sales Challan/Invoice/Return/Other (not Purchase Order, Sales Quotation, Sales Order, or Finance).
+                <strong>Group Wise</strong> adds Product Group selector, item filtering &amp; numbering (e.g. <code>R-F-SINV-0001</code>) <em>only</em> on Sales Invoice &amp; Sales Return.
+              </div>
             </div>
           </div>
         </div>

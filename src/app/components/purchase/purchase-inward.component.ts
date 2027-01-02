@@ -158,7 +158,7 @@ export class PurchaseInwardComponent implements OnInit {
     this.charges = [];
     this.error = '';
     this.showForm = true;
-    this.purchaseCycle.getNextInwardNo().subscribe({ next: (r) => this.header.DocNo = r.data?.InwardNo || '' });
+    this.purchaseCycle.getNextInwardNo().subscribe({ next: (r) => { if (!this.header._billingManaged) this.header.DocNo = r.data?.InwardNo || ''; } });
   }
 
   openPendingPOModal(): void {

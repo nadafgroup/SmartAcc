@@ -30,6 +30,40 @@
     font-weight: 700;
     font-size: 0.7rem;
   }
+  .billing-selectors {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .billing-select-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #ffffff;
+    border: 1px solid #7dd3fc;
+    border-radius: 4px;
+    padding: 1px 6px;
+    color: #0369a1;
+    font-size: 0.72rem;
+
+    select {
+      border: none;
+      background: transparent;
+      color: #0f2447;
+      font-weight: 700;
+      font-size: 0.74rem;
+      padding: 2px 4px;
+      min-width: 110px;
+      outline: none;
+      cursor: pointer;
+
+      &:disabled {
+        color: #475569;
+        cursor: not-allowed;
+      }
+    }
+  }
   .badge-right {
     display: inline-flex;
     align-items: center;

@@ -121,6 +121,12 @@ function computeHeaderErpTotals(data, lineTotals, charges = []) {
     };
 }
 
+const DEPT_ENABLED_TABLES = new Set([
+    'PurchaseInwards', 'PurchaseInvoices', 'PurchaseReturns', 'OtherPurchases',
+    'DeliveryChallans', 'SalesInvoices', 'SalesReturns', 'OtherSales'
+]);
+const GROUP_ENABLED_TABLES = new Set(['SalesInvoices', 'SalesReturns']);
+
 async function persistHeaderErp(client, table, pkCol, docId, data, totals) {
     await client.query(`
         UPDATE "${table}" SET
@@ -142,6 +148,22 @@ async function persistHeaderErp(client, table, pkCol, docId, data, totals) {
         totals.cess, totals.rebate, totals.pf, totals.freight, totals.tcs,
         totals.tdsApplicable, totals.tdsPct, totals.tdsAmt, totals.roundOff, totals.netAmount
     ]);
+
+    if (DEPT_ENABLED_TABLES.has(table)) {
+        const deptId = data.DepartmentID ? Number(data.DepartmentID) : null;
+        if (GROUP_ENABLED_TABLES.has(table)) {
+            const grpId = data.ProductGroupID ? Number(data.ProductGroupID) : null;
+            await client.query(
+                `UPDATE "${table}" SET "DepartmentID" = $2, "ProductGroupID" = $3 WHERE "${pkCol}" = $1`,
+                [docId, Number.isInteger(deptId) && deptId > 0 ? deptId : null, Number.isInteger(grpId) && grpId > 0 ? grpId : null]
+            );
+        } else {
+            await client.query(
+                `UPDATE "${table}" SET "DepartmentID" = $2 WHERE "${pkCol}" = $1`,
+                [docId, Number.isInteger(deptId) && deptId > 0 ? deptId : null]
+            );
+        }
+    }
 }
 
 async function persistLineErp(client, table, pkCol, itemId, erp) {

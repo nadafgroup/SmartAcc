@@ -61,6 +61,11 @@ const {
     hsnMasterRoutes, manufacturerRoutes, productTechnicalRoutes,
     productGroupRoutes, productTitleRoutes, productGstRateRoutes
 } = require('./routes/productCatalogRoutes');
+const {
+    godownRoutes, departmentRoutes, productOpeningRoutes,
+    transportRoutes, narrationRoutes, priceListRoutes
+} = require('./routes/extraMasterRoutes');
+const { getNextBillingDocNo } = require('./models/docNumberHelper');
 
 console.log('✅ State routes loaded');
 console.log('✅ District routes loaded');
@@ -112,11 +117,24 @@ app.use('/api/product-technicals', productTechnicalRoutes);
 app.use('/api/product-groups', productGroupRoutes);
 app.use('/api/product-titles', productTitleRoutes);
 app.use('/api/product-gst-rates', productGstRateRoutes);
+app.use('/api/godowns', godownRoutes);
+app.use('/api/departments', departmentRoutes);
+app.use('/api/product-openings', productOpeningRoutes);
+app.use('/api/transports', transportRoutes);
+app.use('/api/narrations', narrationRoutes);
+app.use('/api/price-list', priceListRoutes);
 
-const { getGodowns } = require('./models/ErpCalcHelper');
-app.get('/api/godowns', async (req, res) => {
-    try { res.json({ success: true, data: await getGodowns() }); }
-    catch (err) { res.status(500).json({ success: false, message: err.message }); }
+app.get('/api/billing-next-no', async (req, res) => {
+    try {
+        const side = String(req.query.side || '').toLowerCase();
+        const docKind = String(req.query.docKind || '').toLowerCase();
+        const departmentId = req.query.departmentId ? Number(req.query.departmentId) : null;
+        const productGroupId = req.query.productGroupId ? Number(req.query.productGroupId) : null;
+        const data = await getNextBillingDocNo({ side, docKind, departmentId, productGroupId });
+        res.json({ success: true, data });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
 });
 
 // Health check

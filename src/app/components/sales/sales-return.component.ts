@@ -180,7 +180,7 @@ export class SalesReturnComponent implements OnInit {
     this.charges = [];
     this.error = '';
     this.showForm = true;
-    this.salesCycle.getNextReturnNo().subscribe({ next: (r) => this.header.DocNo = r.data?.ReturnNo || '' });
+    this.salesCycle.getNextReturnNo().subscribe({ next: (r) => { if (!this.header._billingManaged) this.header.DocNo = r.data?.ReturnNo || ''; } });
   }
 
   fetchInvoice(saleId: number): void {

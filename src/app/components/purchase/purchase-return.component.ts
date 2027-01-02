@@ -182,7 +182,7 @@ export class PurchaseReturnComponent implements OnInit {
     this.charges = [];
     this.error = '';
     this.showForm = true;
-    this.purchaseCycle.getNextReturnNo().subscribe({ next: (r) => this.header.DocNo = r.data?.ReturnNo || '' });
+    this.purchaseCycle.getNextReturnNo().subscribe({ next: (r) => { if (!this.header._billingManaged) this.header.DocNo = r.data?.ReturnNo || ''; } });
   }
 
   fetchInvoice(purchaseId: number): void {

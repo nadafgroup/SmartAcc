@@ -14,9 +14,23 @@
     (closeClick)="closeClick.emit()">
   </app-dss-toolbar>
 
-  <!-- Active Firm/Branch/Year scope + right corner doc badge -->
+  <!-- Active Firm/Branch/Year scope + Dept/Group billing selectors + right corner doc badge -->
   <div class="erp-badge-strip">
     <span *ngIf="activeScopeLabel" class="badge-scope"><i class="bi bi-building"></i> {{ activeScopeLabel }}</span>
+    <div class="billing-selectors" *ngIf="showDeptDropdown || showGroupDropdown">
+      <div class="billing-select-item" *ngIf="showDeptDropdown" title="Department-wise Billing (controlled by GST & Accounting Configuration)">
+        <i class="bi bi-shop"></i>
+        <select [(ngModel)]="header.DepartmentID" (ngModelChange)="onDeptOrGroupChange()" [disabled]="viewOnly">
+          <option *ngFor="let d of departments" [ngValue]="d.DepartmentID">{{ d.BillType }}</option>
+        </select>
+      </div>
+      <div class="billing-select-item" *ngIf="showGroupDropdown" title="Product Group-wise Billing (Sales Invoice & Sales Return only)">
+        <i class="bi bi-tags"></i>
+        <select [(ngModel)]="header.ProductGroupID" (ngModelChange)="onDeptOrGroupChange()" [disabled]="viewOnly">
+          <option *ngFor="let g of productGroups" [ngValue]="g.GroupID">{{ g.GroupName }}</option>
+        </select>
+      </div>
+    </div>
     <span class="badge-right">
       <span class="badge-kind">{{ badgeLabel }}</span>
       <span *ngIf="header.Status" class="badge-status">{{ header.Status }}</span>
@@ -210,7 +224,7 @@
               <td class="text-center idx-col">{{ i + 1 | number:'2.0-0' }}</td>
               <td *ngIf="!isNonTrading">
                 <app-search-select
-                  [items]="products"
+                  [items]="filteredProducts"
                   valueKey="ProductID"
                   labelKey="ProductName"
                   codeKey="ProductCode"

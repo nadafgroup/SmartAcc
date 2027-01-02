@@ -177,7 +177,7 @@ export class PurchaseInvoicesComponent implements OnInit {
     this.charges = [];
     this.error = '';
     this.showForm = true;
-    this.purchaseService.getNextNo().subscribe({ next: (r) => this.header.DocNo = r.data?.InvoiceNo || '' });
+    this.purchaseService.getNextNo().subscribe({ next: (r) => { if (!this.header._billingManaged) this.header.DocNo = r.data?.InvoiceNo || ''; } });
   }
 
   openRefModal(type: 'PO' | 'Inward'): void {

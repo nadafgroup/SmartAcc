@@ -133,7 +133,7 @@ export class OtherPurchaseComponent implements OnInit {
     this.charges = [];
     this.error = '';
     this.showForm = true;
-    this.purchaseCycle.getNextOtherBillNo().subscribe({ next: (r) => this.header.DocNo = r.data?.BillNo || '' });
+    this.purchaseCycle.getNextOtherBillNo().subscribe({ next: (r) => { if (!this.header._billingManaged) this.header.DocNo = r.data?.BillNo || ''; } });
   }
 
   viewBill(row: any): void {

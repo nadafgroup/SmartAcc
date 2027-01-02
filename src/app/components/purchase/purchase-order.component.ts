@@ -133,7 +133,7 @@ export class PurchaseOrderComponent implements OnInit {
     this.charges = [];
     this.error = '';
     this.showForm = true;
-    this.purchaseCycle.getNextPONo().subscribe({ next: (r) => this.header.DocNo = r.data?.PONo || '' });
+    this.purchaseCycle.getNextPONo().subscribe({ next: (r) => { if (!this.header._billingManaged) this.header.DocNo = r.data?.PONo || ''; } });
   }
 
   viewOrder(row: any): void {

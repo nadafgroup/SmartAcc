@@ -87,6 +87,30 @@ export const routes: Routes = [
         loadComponent: () => import('./components/catalog/product-gst-rates.component').then((m) => m.ProductGstRatesComponent)
       },
       {
+        path: 'masters/godowns',
+        loadComponent: () => import('./components/catalog/godowns.component').then((m) => m.GodownsComponent)
+      },
+      {
+        path: 'masters/departments',
+        loadComponent: () => import('./components/catalog/departments.component').then((m) => m.DepartmentsComponent)
+      },
+      {
+        path: 'masters/product-opening',
+        loadComponent: () => import('./components/catalog/product-opening.component').then((m) => m.ProductOpeningComponent)
+      },
+      {
+        path: 'masters/price-list',
+        loadComponent: () => import('./components/catalog/price-list.component').then((m) => m.PriceListComponent)
+      },
+      {
+        path: 'masters/transports',
+        loadComponent: () => import('./components/catalog/transports.component').then((m) => m.TransportsComponent)
+      },
+      {
+        path: 'masters/narrations',
+        loadComponent: () => import('./components/catalog/narrations.component').then((m) => m.NarrationsComponent)
+      },
+      {
         path: 'units',
         loadComponent: () => import('./components/units/units.component').then((m) => m.UnitsComponent)
       },

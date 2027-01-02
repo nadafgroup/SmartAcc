@@ -76,7 +76,13 @@ export class SidebarComponent implements OnChanges {
             { id: 'units', label: 'Units of Measure (UOM)', icon: 'bi-rulers', route: '/units' },
             { id: 'hsn-master', label: 'HSN / SAC Master', icon: 'bi-upc-scan', route: '/masters/hsn' },
             { id: 'gst-rate-update', label: 'GST Rate Item-Wise', icon: 'bi-percent', route: '/masters/gst-rate-update' },
-            { id: 'tax-rates', label: 'GST & Tax Master', icon: 'bi-calculator', route: '/tax-rates' }
+            { id: 'tax-rates', label: 'GST & Tax Master', icon: 'bi-calculator', route: '/tax-rates' },
+            { id: 'godowns', label: 'Godown Info', icon: 'bi-houses', route: '/masters/godowns' },
+            { id: 'departments', label: 'Departments', icon: 'bi-diagram-3', route: '/masters/departments' },
+            { id: 'product-opening', label: 'Product Opening', icon: 'bi-box-arrow-in-right', route: '/masters/product-opening' },
+            { id: 'price-list', label: 'Price List Update', icon: 'bi-cash-coin', route: '/masters/price-list' },
+            { id: 'transports', label: 'Transports', icon: 'bi-truck', route: '/masters/transports' },
+            { id: 'narrations', label: 'Narration Info', icon: 'bi-chat-left-text', route: '/masters/narrations' }
           ]
         },
         {

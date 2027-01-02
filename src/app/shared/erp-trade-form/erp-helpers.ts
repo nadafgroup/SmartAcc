@@ -33,6 +33,8 @@ export function emptyErpHeader(extra: any = {}): any {
     RoundOff: 0,
     Remarks: '',
     Status: '',
+    DepartmentID: null,
+    ProductGroupID: null,
     ...extra
   };
 }
@@ -88,7 +90,10 @@ export function mapHeaderFromApi(d: any, docNoKey: string, dateKey: string, part
     EInvoiceAckDate: d.EInvoiceAckDate || '',
     EInvoiceCancelDate: d.EInvoiceCancelDate || '',
     EWayBillNo: d.EWayBillNo || '',
-    EWayValidUpto: d.EWayValidUpto || ''
+    EWayValidUpto: d.EWayValidUpto || '',
+    DepartmentID: d.DepartmentID ? Number(d.DepartmentID) : null,
+    ProductGroupID: d.ProductGroupID ? Number(d.ProductGroupID) : null,
+    _loadedFromApi: true
   };
 }
 
@@ -174,6 +179,8 @@ export function buildErpPayload(header: any, items: ErpLineItem[], charges: ErpC
     Category: header.Category,
     Reason: header.Reason,
     Remarks: header.Remarks,
+    DepartmentID: header.DepartmentID ? Number(header.DepartmentID) : null,
+    ProductGroupID: header.ProductGroupID ? Number(header.ProductGroupID) : null,
     charges,
     items: items.map(it => ({
       ...it,

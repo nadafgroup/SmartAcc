@@ -1,12 +1,15 @@
 import { Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { DssToolbarComponent } from '../dss-toolbar/dss-toolbar.component';
 import { AccountPickerComponent } from '../account-picker/account-picker.component';
 import { SearchSelectComponent } from '../search-select/search-select.component';
 import { GstConfigService } from '../../services/gst-config.service';
 import { WorkspaceContextService } from '../../services/workspace-context.service';
 import { PermissionService } from '../../services/permission.service';
+import { ExtraMastersService } from '../../services/extra-masters.service';
+import { ProductCatalogService } from '../../services/product-catalog.service';
 
 export interface ErpLineItem {
   ProductID?: number | string;
@@ -107,12 +110,63 @@ export class ErpTradeFormComponent implements OnInit, OnChanges {
   activeTab: 'product' | 'discount' | 'taxable' | 'charges' | 'posting' | 'einvoice' = 'product';
   selectedIndex = 0;
   sysConfig: any = {};
+  departments: any[] = [];
+  productGroups: any[] = [];
+  private billingConfigLoaded = false;
 
   constructor(
+    private http: HttpClient,
     private gstConfigService: GstConfigService,
+    private extraMastersService: ExtraMastersService,
+    private productCatalogService: ProductCatalogService,
     public workspaceCtx: WorkspaceContextService,
     public perm: PermissionService
   ) {}
+
+  get isBranchTransfer(): boolean {
+    const b = String(this.badgeLabel || '').toLowerCase();
+    return b.includes('inter-branch');
+  }
+
+  get isQuotation(): boolean {
+    return String(this.badgeLabel || '').toLowerCase().includes('quotation');
+  }
+
+  get isDeptAllowed(): boolean {
+    return !this.isBranchTransfer && !this.isQuotation && this.docKind !== 'order';
+  }
+
+  get isBillingSeriesManaged(): boolean {
+    return this.isDeptAllowed || this.isSalesGroupAllowed;
+  }
+
+  get isSalesGroupAllowed(): boolean {
+    return this.side === 'sales'
+      && (this.docKind === 'invoice' || this.docKind === 'return')
+      && !this.isNonTrading
+      && !this.isBranchTransfer;
+  }
+
+  get showDeptDropdown(): boolean {
+    return Boolean(this.sysConfig?.BillDeptWise) && this.isDeptAllowed && this.departments.length > 0;
+  }
+
+  get showGroupDropdown(): boolean {
+    return Boolean(this.sysConfig?.BillGroupWise) && this.isSalesGroupAllowed && this.productGroups.length > 0;
+  }
+
+  get filteredProducts(): any[] {
+    if (!this.showGroupDropdown || !this.header?.ProductGroupID) {
+      return this.products;
+    }
+    const gid = Number(this.header.ProductGroupID);
+    const activeIds = new Set(
+      (this.items || [])
+        .map(it => Number(it.ProductID))
+        .filter(n => !isNaN(n) && n > 0)
+    );
+    return this.products.filter(p => Number(p.GroupID) === gid || activeIds.has(Number(p.ProductID)));
+  }
 
   get canModify(): boolean {
     return this.perm.canAdd() || this.perm.canEdit();
@@ -127,8 +181,79 @@ export class ErpTradeFormComponent implements OnInit, OnChanges {
   }
 
   ngOnInit(): void {
+    if (this.header && !this.viewOnly && !this.header._loadedFromApi && this.isBillingSeriesManaged) {
+      this.header._billingManaged = true;
+    }
     this.gstConfigService.getSystemConfig().subscribe({
-      next: (res) => { this.sysConfig = res?.data || {}; },
+      next: (res) => {
+        this.sysConfig = res?.data || {};
+        this.billingConfigLoaded = true;
+        this.initDeptGroupDefaultsAndNumber();
+      },
+      error: () => {
+        this.billingConfigLoaded = true;
+      }
+    });
+    if (this.isDeptAllowed) {
+      this.extraMastersService.getDepartments().subscribe({
+        next: (res) => {
+          this.departments = (res?.data || []).filter((d: any) => d.IsActive !== false);
+          this.initDeptGroupDefaultsAndNumber();
+        },
+        error: () => {}
+      });
+    }
+    if (this.isSalesGroupAllowed) {
+      this.productCatalogService.getGroupsAll().subscribe({
+        next: (res) => {
+          this.productGroups = (res?.data || []).filter((g: any) => g.IsActive !== false);
+          this.initDeptGroupDefaultsAndNumber();
+        },
+        error: () => {}
+      });
+    }
+  }
+
+  private initDeptGroupDefaultsAndNumber(): void {
+    if (!this.billingConfigLoaded || !this.header || this.viewOnly || this.header._loadedFromApi) return;
+    if (!this.isBillingSeriesManaged) return;
+
+    if (this.showDeptDropdown && !this.header.DepartmentID && this.departments.length > 0) {
+      this.header.DepartmentID = Number(this.departments[0].DepartmentID);
+    }
+    if (this.showGroupDropdown && !this.header.ProductGroupID && this.productGroups.length > 0) {
+      this.header.ProductGroupID = Number(this.productGroups[0].GroupID);
+    }
+
+    if (this.showDeptDropdown && !this.departments.length) return;
+    if (this.showGroupDropdown && !this.productGroups.length) return;
+
+    this.refreshBillingDocNo();
+  }
+
+  onDeptOrGroupChange(): void {
+    if (this.viewOnly || this.header?._loadedFromApi || !this.isBillingSeriesManaged) return;
+    this.refreshBillingDocNo();
+  }
+
+  private refreshBillingDocNo(): void {
+    if (!this.header || this.viewOnly || this.header._loadedFromApi || !this.isBillingSeriesManaged) return;
+    this.header._billingManaged = true;
+    let params = new HttpParams()
+      .set('side', this.side)
+      .set('docKind', this.docKind);
+    if (this.showDeptDropdown && this.header.DepartmentID) {
+      params = params.set('departmentId', String(this.header.DepartmentID));
+    }
+    if (this.showGroupDropdown && this.header.ProductGroupID) {
+      params = params.set('productGroupId', String(this.header.ProductGroupID));
+    }
+    this.http.get<any>('/api/billing-next-no', { params }).subscribe({
+      next: (res) => {
+        if (res?.data?.DocNo && !this.viewOnly && !this.header?._loadedFromApi) {
+          this.header.DocNo = res.data.DocNo;
+        }
+      },
       error: () => {}
     });
   }
@@ -163,6 +288,9 @@ export class ErpTradeFormComponent implements OnInit, OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['items'] && this.selectedIndex >= this.items.length) {
       this.selectedIndex = Math.max(0, this.items.length - 1);
+    }
+    if (changes['header'] && !changes['header'].firstChange && this.header && !this.viewOnly && !this.header._loadedFromApi) {
+      this.initDeptGroupDefaultsAndNumber();
     }
   }
 

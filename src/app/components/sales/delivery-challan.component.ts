@@ -165,7 +165,7 @@ export class DeliveryChallanComponent implements OnInit {
     this.error = '';
     this.showForm = true;
     this.loadBatches();
-    this.salesCycle.getNextChallanNo().subscribe({ next: (r) => this.header.DocNo = r.data?.ChallanNo || '' });
+    this.salesCycle.getNextChallanNo().subscribe({ next: (r) => { if (!this.header._billingManaged) this.header.DocNo = r.data?.ChallanNo || ''; } });
   }
 
   openPendingSOModal(): void {

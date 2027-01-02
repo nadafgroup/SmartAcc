@@ -182,7 +182,7 @@ export class SalesInvoiceComponent implements OnInit {
     this.error = '';
     this.showForm = true;
     this.loadBatches();
-    this.salesCycle.getNextInvoiceNo().subscribe({ next: (r) => this.header.DocNo = r.data?.InvoiceNo || '' });
+    this.salesCycle.getNextInvoiceNo().subscribe({ next: (r) => { if (!this.header._billingManaged) this.header.DocNo = r.data?.InvoiceNo || ''; } });
   }
 
   openRefModal(type: 'SO' | 'Challan'): void {
