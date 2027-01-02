@@ -56,33 +56,40 @@ export class SidebarComponent implements OnChanges {
           icon: 'bi-person-lines-fill',
           expanded: true,
           items: [
-            { id: 'primary-group', label: 'Primary Account Groups', icon: 'bi-folder', route: '/primary-groups' },
-            { id: 'main-groups', label: 'Main Account Groups', icon: 'bi-diagram-2', route: '/main-groups' },
-            { id: 'account-groups', label: 'Account Groups', icon: 'bi-folder2-open', route: '/groups' },
             { id: 'account-info', label: 'Account Ledger', icon: 'bi-person-vcard', route: '/accounts' },
+            { id: 'account-groups', label: 'Account Group', icon: 'bi-folder2-open', route: '/groups' },
+            { id: 'main-groups', label: 'Main Group', icon: 'bi-diagram-2', route: '/main-groups' },
+            { id: 'primary-group', label: 'Primary Group', icon: 'bi-folder', route: '/primary-groups' },
             { id: 'opening-balance', label: 'Account Opening Balance', icon: 'bi-wallet2', route: '/opening-balance' }
           ]
         },
         {
-          title: 'Inventory & Taxation',
+          title: 'Inventory',
           icon: 'bi-box-seam',
           expanded: true,
           items: [
-            { id: 'product-groups', label: 'Product Groups', icon: 'bi-collection', route: '/masters/product-groups' },
-            { id: 'product-titles', label: 'Product Titles & HSN', icon: 'bi-tags', route: '/masters/product-titles' },
             { id: 'products', label: 'Product Catalog', icon: 'bi-box-seam', route: '/products' },
-            { id: 'manufacturers', label: 'Manufacturer Info', icon: 'bi-building', route: '/masters/manufacturers' },
+            { id: 'product-titles', label: 'Product Titles', icon: 'bi-tags', route: '/masters/product-titles' },
+            { id: 'manufacturers', label: 'Manufacturer', icon: 'bi-building', route: '/masters/manufacturers' },
             { id: 'technicals', label: 'Technical / Content', icon: 'bi-eyedropper', route: '/masters/technicals' },
-            { id: 'units', label: 'Units of Measure (UOM)', icon: 'bi-rulers', route: '/units' },
-            { id: 'hsn-master', label: 'HSN / SAC Master', icon: 'bi-upc-scan', route: '/masters/hsn' },
-            { id: 'gst-rate-update', label: 'GST Rate Item-Wise', icon: 'bi-percent', route: '/masters/gst-rate-update' },
-            { id: 'tax-rates', label: 'GST & Tax Master', icon: 'bi-calculator', route: '/tax-rates' },
+            { id: 'units', label: 'Unit Master', icon: 'bi-rulers', route: '/units' },
+            { id: 'product-groups', label: 'Product Groups', icon: 'bi-collection', route: '/masters/product-groups' },
             { id: 'godowns', label: 'Godown Info', icon: 'bi-houses', route: '/masters/godowns' },
             { id: 'departments', label: 'Departments', icon: 'bi-diagram-3', route: '/masters/departments' },
-            { id: 'product-opening', label: 'Product Opening', icon: 'bi-box-arrow-in-right', route: '/masters/product-opening' },
             { id: 'price-list', label: 'Price List Update', icon: 'bi-cash-coin', route: '/masters/price-list' },
+            { id: 'product-opening', label: 'Product Opening', icon: 'bi-box-arrow-in-right', route: '/masters/product-opening' },
             { id: 'transports', label: 'Transports', icon: 'bi-truck', route: '/masters/transports' },
             { id: 'narrations', label: 'Narration Info', icon: 'bi-chat-left-text', route: '/masters/narrations' }
+          ]
+        },
+        {
+          title: 'Taxation',
+          icon: 'bi-percent',
+          expanded: true,
+          items: [
+            { id: 'hsn-master', label: 'HSN / SAC Master', icon: 'bi-upc-scan', route: '/masters/hsn' },
+            { id: 'gst-rate-update', label: 'GST Rate Item-Wise Update', icon: 'bi-percent', route: '/masters/gst-rate-update' },
+            { id: 'tax-rates', label: 'GST / Tax Rate Master', icon: 'bi-calculator', route: '/tax-rates' }
           ]
         },
         {
@@ -151,8 +158,7 @@ export class SidebarComponent implements OnChanges {
             { id: 'delivery-challan', label: 'Delivery Challans (DC)', icon: 'bi-truck', route: '/sales/challan' },
             { id: 'sales-invoice', label: 'Sales Invoices', icon: 'bi-receipt', route: '/sales/invoice' },
             { id: 'sales-return', label: 'Sales Returns (Credit Note)', icon: 'bi-arrow-return-right', route: '/sales/return' },
-            { id: 'branch-sales', label: 'Branch Sales', icon: 'bi-building-up', route: '/sales/branch' },
-            { id: 'einvoice-eway', label: 'E-Invoice & E-Way Hub', icon: 'bi-qr-code-scan', route: '/sales/einvoice-eway' }
+            { id: 'branch-sales', label: 'Branch Sales', icon: 'bi-building-up', route: '/sales/branch' }
           ]
         },
         {
@@ -161,6 +167,14 @@ export class SidebarComponent implements OnChanges {
           expanded: true,
           items: [
             { id: 'other-sales', label: 'Service & Income Bills', icon: 'bi-cash-stack', route: '/sales/other' }
+          ]
+        },
+        {
+          title: 'Compliance & E-Invoice',
+          icon: 'bi-qr-code-scan',
+          expanded: true,
+          items: [
+            { id: 'einvoice-eway', label: 'E-Invoice & E-Way Hub', icon: 'bi-qr-code-scan', route: '/sales/einvoice-eway' }
           ]
         },
         {
@@ -236,12 +250,12 @@ export class SidebarComponent implements OnChanges {
           icon: 'bi-shield-lock',
           expanded: true,
           items: [
-            { id: 'users', label: 'User Directory', icon: 'bi-people', route: '/users' },
-            { id: 'user-access', label: 'User Access & Credentials', icon: 'bi-person-lock', route: '/admin/user-access' },
-            { id: 'change-password', label: 'Change Password', icon: 'bi-key', route: '/change-password' },
             { id: 'roles', label: 'Security Roles', icon: 'bi-shield-check', route: '/admin/roles' },
             { id: 'module-access', label: 'Module Access Control', icon: 'bi-grid-1x2', route: '/admin/module-access' },
             { id: 'permissions', label: 'Role Permission Matrix', icon: 'bi-key', route: '/admin/permissions' },
+            { id: 'users', label: 'User Directory', icon: 'bi-people', route: '/users' },
+            { id: 'user-access', label: 'User Access & Credentials', icon: 'bi-person-lock', route: '/admin/user-access' },
+            { id: 'change-password', label: 'Change Password', icon: 'bi-key', route: '/change-password' },
             { id: 'audit-logs', label: 'Audit Trail & Logs', icon: 'bi-clock-history', route: '/admin/audit-logs' }
           ]
         }
