@@ -244,10 +244,11 @@ interface PendingDoc {
       max-width: 96vw;
       height: 560px;
       max-height: 92dvh;
-      background: #fefce8;
-      border: 1px solid #64748b;
-      border-radius: 4px;
-      box-shadow: 0 18px 46px rgba(15, 23, 42, 0.35);
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-top: 3px solid #1d8fe1;
+      border-radius: 6px;
+      box-shadow: 0 18px 46px rgba(15, 23, 42, 0.28);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -258,83 +259,82 @@ interface PendingDoc {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 6px 12px;
-      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
-      border-bottom: 1px solid #cbd5e1;
+      padding: 8px 14px;
+      background: linear-gradient(90deg, #1a8fe3 0%, #2f9ef6 55%, #46aefb 100%);
+      border-bottom: 1px solid #157bc4;
     }
     .prm-title {
       display: inline-flex;
       align-items: center;
       gap: 7px;
       font-weight: 700;
-      font-size: 0.84rem;
-      color: #0f2447;
+      font-size: 0.86rem;
+      color: #ffffff;
     }
     .prm-close {
       border: none;
       background: transparent;
       font-size: 1.25rem;
       line-height: 1;
-      color: #475569;
+      color: #e0f2fe;
       cursor: pointer;
       padding: 0 4px;
     }
-    .prm-close:hover { color: #dc2626; }
+    .prm-close:hover { color: #ffffff; }
     .prm-searchbar {
       display: flex;
       align-items: center;
       gap: 10px;
       padding: 9px 12px;
-      background: #eef9ee;
-      border-bottom: 1px solid #94a3b8;
+      background: #f0f9ff;
+      border-bottom: 1px solid #bae6fd;
       flex-wrap: wrap;
     }
     .prm-searchbar label {
       font-weight: 600;
-      color: #1e293b;
+      color: #0f2447;
       margin: 0;
     }
     .prm-searchbar input {
       flex: 1;
       min-width: 150px;
       max-width: 260px;
-      height: 28px;
+      height: 29px;
       padding: 2px 8px;
-      border: 1px solid #94a3b8;
+      border: 1px solid #cbd5e1;
       background: #ffffff;
-      border-radius: 2px;
+      border-radius: 4px;
       font-size: 0.79rem;
       outline: none;
     }
     .prm-searchbar input:focus {
-      border-color: #0284c7;
-      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.16);
+      border-color: #1d8fe1;
+      box-shadow: 0 0 0 2px rgba(29, 143, 225, 0.16);
     }
     .prm-picked-count {
       font-size: 0.72rem;
       font-weight: 700;
-      color: #065f46;
-      background: #d1fae5;
-      border: 1px solid #6ee7b7;
+      color: #0369a1;
+      background: #e0f2fe;
+      border: 1px solid #7dd3fc;
       padding: 2px 8px;
       border-radius: 999px;
     }
     .prm-ok-btn {
       margin-left: auto;
-      min-width: 68px;
-      height: 28px;
+      min-width: 72px;
+      height: 29px;
       padding: 0 18px;
-      border: 1px solid #64748b;
-      border-radius: 3px;
-      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
-      color: #0f172a;
+      border: none;
+      border-radius: 4px;
+      background: #1d8fe1;
+      color: #ffffff;
       font-weight: 700;
       font-size: 0.78rem;
       cursor: pointer;
     }
     .prm-ok-btn:hover {
-      background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
-      border-color: #0284c7;
+      background: #157bc4;
     }
     .prm-loading {
       flex: 1;
@@ -353,8 +353,8 @@ interface PendingDoc {
     }
     .prm-pane {
       overflow: auto;
-      background: #fffde7;
-      border-bottom: 2px solid #334155;
+      background: #f8fafc;
+      border-bottom: 2px solid #cbd5e1;
     }
     .prm-pane:last-child { border-bottom: none; }
     .prm-2pane .prm-pane-orders-top { flex: 1 1 50%; }
@@ -372,27 +372,27 @@ interface PendingDoc {
       position: sticky;
       top: 0;
       z-index: 2;
-      background: #f1f5f9;
-      border-bottom: 1px solid #94a3b8;
+      background: #e8f1fb;
+      border-bottom: 1px solid #cbd5e1;
       border-right: 1px solid #cbd5e1;
-      padding: 4px 8px;
-      font-weight: 600;
+      padding: 5px 8px;
+      font-weight: 700;
       font-size: 0.75rem;
-      color: #1e293b;
+      color: #0f2447;
       text-align: left;
       white-space: nowrap;
     }
     .prm-table tbody td {
-      border-bottom: 1px solid #cbd5e1;
+      border-bottom: 1px solid #e2e8f0;
       border-right: 1px solid #e2e8f0;
       padding: 4px 8px;
       font-size: 0.77rem;
       cursor: pointer;
       vertical-align: middle;
     }
-    .prm-table tbody tr:hover td { background: #eff6ff; }
+    .prm-table tbody tr:hover td { background: #f0f9ff; }
     .prm-table tbody tr.active-row td {
-      background: #0078d7;
+      background: #1d8fe1;
       color: #ffffff;
     }
     .prm-table tbody tr.active-row strong { color: #ffffff; }
@@ -404,14 +404,14 @@ interface PendingDoc {
       width: 15px;
       height: 15px;
       cursor: pointer;
-      accent-color: #0078d7;
+      accent-color: #1d8fe1;
       vertical-align: middle;
     }
     .prm-empty {
       text-align: center !important;
       padding: 18px 10px !important;
       color: #64748b;
-      background: #fffde7 !important;
+      background: #f8fafc !important;
       cursor: default !important;
       border-right: none !important;
     }

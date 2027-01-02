@@ -306,9 +306,11 @@ interface NoteLineDraft {
   styleUrls: ['../../styles/common.scss'],
   styles: [`
     .note-shell {
-      background: #f1f5f9;
+      background: #ffffff;
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
+      border-top: 2px solid #1d8fe1;
+      border-radius: 6px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
       overflow: hidden;
       font-size: 0.78rem;
     }
@@ -318,59 +320,62 @@ interface NoteLineDraft {
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      padding: 4px 12px;
-      background: #fffbeb;
-      border-bottom: 1px solid #fde68a;
+      padding: 5px 14px;
+      background: #f0f9ff;
+      border-bottom: 1px solid #bae6fd;
     }
     .scope-pill {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 1px 9px;
+      padding: 2px 10px;
       border-radius: 999px;
-      background: #ecfdf5;
-      border: 1px solid #a7f3d0;
-      color: #065f46;
+      background: #e0f2fe;
+      border: 1px solid #7dd3fc;
+      color: #0369a1;
       font-weight: 700;
       font-size: 0.7rem;
     }
     .note-type-tag {
       font-size: 0.72rem;
       font-weight: 800;
-      padding: 1px 9px;
-      border-radius: 4px;
+      padding: 2px 10px;
+      border-radius: 999px;
     }
-    .tag-cn { background: #e0f2fe; color: #0369a1; }
-    .tag-dn { background: #fee2e2; color: #b91c1c; }
+    .tag-cn { background: #0f2447; color: #ffffff; }
+    .tag-dn { background: #dc2626; color: #ffffff; }
 
     .note-header {
       display: grid;
       grid-template-columns: 0.9fr 1.35fr 0.75fr 1.25fr;
       gap: 12px;
-      padding: 10px 12px;
-      background: #eef2f6;
-      border-bottom: 1px solid #cbd5e1;
+      padding: 12px 14px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
       @media (max-width: 1180px) { grid-template-columns: 1fr 1fr; }
       @media (max-width: 720px) { grid-template-columns: 1fr; }
     }
-    .nh-col { display: flex; flex-direction: column; gap: 5px; }
+    .nh-col { display: flex; flex-direction: column; gap: 6px; }
     .nh-row {
       display: grid;
       grid-template-columns: 98px 1fr;
       align-items: center;
       gap: 6px;
-      label { margin: 0; font-size: 0.74rem; font-weight: 600; color: #334155; white-space: nowrap; }
+      label { margin: 0; font-size: 0.74rem; font-weight: 600; color: #0f2447; white-space: nowrap; }
       input, select {
-        height: 26px;
-        padding: 1px 6px;
-        border: 1px solid #94a3b8;
-        border-radius: 2px;
+        height: 28px;
+        padding: 2px 7px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
         background: #ffffff;
+        color: #0f172a;
         font-size: 0.77rem;
         width: 100%;
+        outline: none;
+        &:focus { border-color: #1d8fe1; box-shadow: 0 0 0 2px rgba(29, 143, 225, 0.16); }
       }
-      input[readonly] { background: #f8fafc; }
-      .doc-highlight { background: #cffafe !important; font-weight: 700; }
+      input[readonly] { background: #f8fafc; color: #475569; }
+      .doc-highlight { background: #e0f2fe !important; border-color: #7dd3fc !important; color: #0f2447; font-weight: 700; }
     }
     .nh-pair {
       grid-template-columns: 52px 1fr auto 1fr;
@@ -378,7 +383,7 @@ interface NoteLineDraft {
     }
     .note-grid-wrap {
       overflow-x: auto;
-      background: #7f8790;
+      background: #f8fafc;
       min-height: 240px;
       max-height: 420px;
     }
@@ -390,17 +395,17 @@ interface NoteLineDraft {
         position: sticky;
         top: 0;
         z-index: 2;
-        background: #e2e8f0;
-        border: 1px solid #94a3b8;
-        padding: 4px 6px;
+        background: #e8f1fb;
+        border: 1px solid #cbd5e1;
+        padding: 6px 6px;
         font-size: 0.74rem;
         font-weight: 700;
-        color: #1e293b;
+        color: #0f2447;
         white-space: nowrap;
       }
       td {
-        border: 1px solid #cbd5e1;
-        padding: 2px 4px;
+        border: 1px solid #e2e8f0;
+        padding: 3px 4px;
         vertical-align: middle;
         input, select {
           width: 100%;
@@ -409,39 +414,46 @@ interface NoteLineDraft {
           outline: none;
           padding: 0 4px;
           font-size: 0.76rem;
+          color: #0f172a;
           background: transparent;
+          &:focus { background: #f0f9ff; border-radius: 3px; }
         }
       }
-      tr.selected-row td { background: #dbeafe; }
+      tr:hover td { background: #f0f9ff; }
+      tr.selected-row td { background: #e0f2fe; }
       tfoot td {
         position: sticky;
         bottom: 0;
         background: #f8fafc;
-        border: 1px solid #94a3b8;
-        padding: 5px 6px;
+        border: 1px solid #cbd5e1;
+        padding: 6px 6px;
+        color: #0f2447;
       }
     }
     .btn-add-line {
-      border: 1px solid #0284c7;
-      background: #e0f2fe;
-      color: #0369a1;
-      border-radius: 4px;
-      padding: 1px 8px;
+      border: none;
+      background: #1d8fe1;
+      color: #ffffff;
+      border-radius: 5px;
+      padding: 3px 10px;
       font-size: 0.72rem;
       font-weight: 700;
       cursor: pointer;
+      &:hover { background: #157bc4; }
     }
     .btn-row-del {
       border: none;
       background: transparent;
       color: #dc2626;
       cursor: pointer;
-      padding: 0 4px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      &:hover:not(:disabled) { background: #fee2e2; }
     }
     .note-linked-strip {
-      background: #fefce8;
+      background: #f8fafc;
       border-top: 1px solid #cbd5e1;
-      padding: 8px 12px;
+      padding: 10px 14px;
       min-height: 82px;
       overflow-x: auto;
     }
@@ -452,26 +464,28 @@ interface NoteLineDraft {
       background: #ffffff;
       th, td {
         border: 1px solid #cbd5e1;
-        padding: 3px 8px;
+        padding: 4px 8px;
         font-size: 0.74rem;
       }
-      th { background: #f1f5f9; font-weight: 700; }
+      th { background: #e8f1fb; color: #0f2447; font-weight: 700; }
     }
     .note-remarks {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 8px 12px;
-      background: #f8fafc;
-      border-top: 1px solid #cbd5e1;
-      label { font-weight: 600; margin: 0; white-space: nowrap; }
+      padding: 9px 14px;
+      background: #ffffff;
+      border-top: 1px solid #e2e8f0;
+      label { font-weight: 600; color: #0f2447; margin: 0; white-space: nowrap; }
       input {
         flex: 1;
-        height: 28px;
-        border: 1px solid #94a3b8;
-        border-radius: 3px;
+        height: 30px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
         padding: 2px 8px;
         font-size: 0.78rem;
+        outline: none;
+        &:focus { border-color: #1d8fe1; box-shadow: 0 0 0 2px rgba(29, 143, 225, 0.16); }
       }
     }
   `]

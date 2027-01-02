@@ -1,9 +1,10 @@
 .erp-shell {
   background: #ffffff;
   border: 1px solid #cbd5e1;
-  border-radius: 10px;
+  border-top: 2px solid #1d8fe1;
+  border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
   font-size: 0.8rem;
 }
 
@@ -13,19 +14,19 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 4px 14px;
-  background: #fffbeb;
-  border-bottom: 1px solid #fde68a;
+  padding: 5px 14px;
+  background: #f0f9ff;
+  border-bottom: 1px solid #bae6fd;
 
   .badge-scope {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 1px 9px;
+    padding: 2px 10px;
     border-radius: 999px;
-    background: #ecfdf5;
-    border: 1px solid #a7f3d0;
-    color: #065f46;
+    background: #e0f2fe;
+    border: 1px solid #7dd3fc;
+    color: #0369a1;
     font-weight: 700;
     font-size: 0.7rem;
   }
@@ -36,29 +37,29 @@
     margin-left: auto;
   }
   .badge-kind {
-    color: #b91c1c;
+    color: #0f2447;
     font-weight: 800;
     font-size: 0.74rem;
-    text-decoration: underline;
     letter-spacing: 0.02em;
   }
   .badge-status {
     padding: 1px 8px;
     border-radius: 999px;
     background: #e0f2fe;
+    border: 1px solid #bae6fd;
     color: #0369a1;
     font-weight: 700;
     font-size: 0.68rem;
   }
 }
 
-/* Header Grid (Clean warm ivory ERP tint) */
+/* Header Grid (Clean Master module white/slate card) */
 .erp-header-grid {
   display: grid;
   grid-template-columns: 1.05fr 1.2fr 0.75fr;
   gap: 14px;
-  padding: 10px 14px;
-  background: #fffdf0;
+  padding: 12px 14px;
+  background: #ffffff;
   border-bottom: 1px solid #e2e8f0;
 
   @media (max-width: 1100px) { grid-template-columns: 1fr 1fr; }
@@ -107,20 +108,20 @@
     width: 100%;
     outline: none;
 
-    &:focus { border-color: #0d9488; box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.14); }
+    &:focus { border-color: #1d8fe1; box-shadow: 0 0 0 2px rgba(29, 143, 225, 0.16); }
     &[readonly], &:disabled { background: #f8fafc; color: #475569; }
   }
 }
 
-/* Reference Strip (Soft rose/blush band matching screenshot) */
+/* Reference Strip (Soft sky-blue Master band) */
 .erp-ref-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 14px;
-  padding: 7px 14px;
-  background: #fdf2f4;
-  border-bottom: 1px solid #f5d0d7;
+  padding: 8px 14px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
 
   .ref-item {
     display: inline-flex;
@@ -196,21 +197,21 @@
     gap: 6px;
     transition: all 0.14s ease;
 
-    &:hover { background: #f8fafc; color: #0f172a; }
+    &:hover { background: #f8fafc; color: #0f2447; }
     &.active {
       background: #ffffff;
-      color: #0f766e;
-      border-color: #94a3b8;
+      color: #0369a1;
+      border-color: #cbd5e1;
       margin-bottom: -1px;
       padding-bottom: 7px;
-      box-shadow: 0 -2px 0 #0d9488 inset;
+      box-shadow: 0 -2px 0 #1d8fe1 inset;
     }
   }
 
   .tab-pill {
     padding: 0 6px;
     border-radius: 999px;
-    background: #0d9488;
+    background: #1d8fe1;
     color: #fff;
     font-size: 0.64rem;
   }
@@ -245,8 +246,8 @@
   background: #ffffff;
 
   thead th {
-    background: #e2e8f0;
-    color: #0f172a;
+    background: #e8f1fb;
+    color: #0f2447;
     font-weight: 700;
     padding: 6px 7px;
     border: 1px solid #cbd5e1;
@@ -269,7 +270,7 @@
       background: #ffffff;
       color: #0f172a;
 
-      &:focus { outline: none; border-color: #0d9488; background: #f0fdfa; }
+      &:focus { outline: none; border-color: #1d8fe1; background: #f0f9ff; }
       &[readonly], &:disabled { background: #f8fafc; border-color: transparent; }
     }
   }
@@ -277,10 +278,10 @@
   tbody tr.sel-row {
     background: #e0f2fe !important;
 
-    .idx-col { background: #0284c7; color: #fff; font-weight: 700; }
+    .idx-col { background: #1d8fe1; color: #fff; font-weight: 700; }
   }
 
-  tbody tr:hover { background: #f0fdfa; }
+  tbody tr:hover { background: #f0f9ff; }
 
   .idx-col { background: #f1f5f9; color: #475569; font-weight: 600; }
   .amt-cell { padding-right: 7px; font-variant-numeric: tabular-nums; }
@@ -314,7 +315,7 @@
 }
 
 .btn-add-line {
-  background: #0d9488;
+  background: #1d8fe1;
   color: #fff;
   border: none;
   border-radius: 5px;
@@ -326,7 +327,7 @@
   align-items: center;
   gap: 5px;
 
-  &:hover { background: #0f766e; }
+  &:hover { background: #157bc4; }
 }
 
 /* Right Side Godown & Batch Panels */
@@ -344,8 +345,8 @@
 }
 
 .mini-title {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: #e8f1fb;
+  color: #0f2447;
   font-size: 0.74rem;
   font-weight: 800;
   padding: 5px 9px;
@@ -354,7 +355,7 @@
   align-items: center;
   gap: 6px;
 
-  span { color: #0f766e; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  span { color: #0369a1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* Account Posting */
@@ -381,7 +382,7 @@
   font-weight: 700;
 }
 
-/* Bottom Summary Bar (Exact reference footer) */
+/* Bottom Summary Bar (Master module clean slate) */
 .erp-summary-bar {
   display: flex;
   flex-wrap: wrap;
@@ -389,7 +390,7 @@
   align-items: flex-end;
   gap: 12px;
   padding: 10px 14px;
-  background: #fefce8;
+  background: #f8fafc;
   border-top: 2px solid #cbd5e1;
 }
 
@@ -482,10 +483,10 @@
     min-width: 132px;
     height: 32px;
     padding: 3px 10px;
-    border: 1.5px solid #0d9488;
+    border: 1.5px solid #1d8fe1;
     border-radius: 5px;
-    background: #f0fdfa;
-    color: #0f766e;
+    background: #e0f2fe;
+    color: #0f2447;
     text-align: right;
     font-weight: 800;
     font-size: 0.96rem;

@@ -392,9 +392,11 @@ interface VoucherLineDraft {
   styleUrls: ['../../styles/common.scss'],
   styles: [`
     .vch-shell {
-      background: #f1f5f9;
+      background: #ffffff;
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
+      border-top: 2px solid #1d8fe1;
+      border-radius: 6px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
       overflow: hidden;
       font-size: 0.78rem;
     }
@@ -404,29 +406,30 @@ interface VoucherLineDraft {
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      padding: 4px 12px;
-      background: #fffbeb;
-      border-bottom: 1px solid #fde68a;
+      padding: 5px 14px;
+      background: #f0f9ff;
+      border-bottom: 1px solid #bae6fd;
     }
     .scope-pill {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 1px 9px;
+      padding: 2px 10px;
       border-radius: 999px;
-      background: #ecfdf5;
-      border: 1px solid #a7f3d0;
-      color: #065f46;
+      background: #e0f2fe;
+      border: 1px solid #7dd3fc;
+      color: #0369a1;
       font-weight: 700;
       font-size: 0.7rem;
     }
     .vch-mode-tag {
       font-size: 0.72rem;
       font-weight: 800;
-      padding: 1px 10px;
-      border-radius: 4px;
-      background: #e0f2fe;
-      color: #0369a1;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: #0f2447;
+      color: #ffffff;
+      letter-spacing: 0.02em;
     }
     .vch-header-dss {
       display: flex;
@@ -435,8 +438,8 @@ interface VoucherLineDraft {
       flex-wrap: wrap;
       gap: 14px;
       padding: 12px 14px;
-      background: #f3f4f6;
-      border-bottom: 1px solid #cbd5e1;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
     }
     .vh-left {
       display: flex;
@@ -457,15 +460,18 @@ interface VoucherLineDraft {
       grid-template-columns: 96px minmax(180px, 340px);
       align-items: center;
       gap: 8px;
-      label { margin: 0; font-size: 0.75rem; font-weight: 600; color: #475569; white-space: nowrap; }
+      label { margin: 0; font-size: 0.75rem; font-weight: 600; color: #0f2447; white-space: nowrap; }
       input, select {
-        height: 27px;
-        padding: 2px 7px;
-        border: 1px solid #94a3b8;
-        border-radius: 2px;
+        height: 30px;
+        padding: 2px 8px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
         background: #ffffff;
         font-size: 0.78rem;
+        color: #0f172a;
         width: 100%;
+        outline: none;
+        &:focus { border-color: #1d8fe1; box-shadow: 0 0 0 2px rgba(29, 143, 225, 0.16); }
       }
       .w-date { max-width: 155px; }
       .w-cash { max-width: 340px; }
@@ -479,17 +485,18 @@ interface VoucherLineDraft {
       flex-direction: column;
       gap: 3px;
       width: 195px;
-      label { margin: 0; font-size: 0.73rem; font-weight: 600; color: #475569; }
+      label { margin: 0; font-size: 0.73rem; font-weight: 600; color: #0f2447; }
       input {
-        height: 27px;
+        height: 30px;
         padding: 2px 8px;
-        border: 1px solid #94a3b8;
-        border-radius: 2px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
         font-size: 0.78rem;
         background: #ffffff;
       }
       .vch-cyan {
-        background: #cffafe !important;
+        background: #e0f2fe !important;
+        border-color: #7dd3fc !important;
         font-weight: 700;
         color: #0f2447;
       }
@@ -501,7 +508,7 @@ interface VoucherLineDraft {
     }
     .vch-grid-wrap {
       overflow-x: auto;
-      background: #8b9298;
+      background: #f8fafc;
       min-height: 270px;
       max-height: 440px;
     }
@@ -513,17 +520,17 @@ interface VoucherLineDraft {
         position: sticky;
         top: 0;
         z-index: 2;
-        background: #e2e8f0;
-        border: 1px solid #94a3b8;
-        padding: 5px 7px;
+        background: #e8f1fb;
+        border: 1px solid #cbd5e1;
+        padding: 6px 8px;
         font-size: 0.74rem;
         font-weight: 700;
-        color: #1e293b;
+        color: #0f2447;
         white-space: nowrap;
       }
       td {
-        border: 1px solid #cbd5e1;
-        padding: 2px 5px;
+        border: 1px solid #e2e8f0;
+        padding: 3px 6px;
         vertical-align: middle;
         input, select {
           width: 100%;
@@ -532,66 +539,75 @@ interface VoucherLineDraft {
           outline: none;
           padding: 0 5px;
           font-size: 0.77rem;
+          color: #0f172a;
           background: transparent;
+          &:focus { background: #f0f9ff; border-radius: 3px; }
         }
         input:disabled { color: #94a3b8; }
       }
+      tr:hover td { background: #f0f9ff; }
       tr.active-row td {
-        background: #dbeafe;
+        background: #e0f2fe;
         color: #0f172a;
       }
       tfoot td {
         position: sticky;
         bottom: 0;
         background: #f8fafc;
-        border: 1px solid #94a3b8;
-        padding: 5px 7px;
+        border: 1px solid #cbd5e1;
+        padding: 6px 8px;
+        color: #0f2447;
       }
     }
     .btn-add-line {
-      border: 1px solid #0284c7;
-      background: #e0f2fe;
-      color: #0369a1;
-      border-radius: 4px;
-      padding: 1px 8px;
+      border: none;
+      background: #1d8fe1;
+      color: #ffffff;
+      border-radius: 5px;
+      padding: 3px 10px;
       font-size: 0.72rem;
       font-weight: 700;
       cursor: pointer;
+      &:hover { background: #157bc4; }
     }
     .btn-row-del {
       border: none;
       background: transparent;
       color: #dc2626;
       cursor: pointer;
-      padding: 0 4px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      &:hover:not(:disabled) { background: #fee2e2; }
     }
     .vch-bottom-tabs {
-      border-top: 1px solid #94a3b8;
-      background: #fefce8;
+      border-top: 1px solid #cbd5e1;
+      background: #ffffff;
     }
     .tab-bar {
       display: flex;
-      background: #e2e8f0;
-      border-bottom: 1px solid #94a3b8;
+      background: #f1f5f9;
+      border-bottom: 1px solid #cbd5e1;
       button {
         border: none;
-        border-right: 1px solid #cbd5e1;
+        border-right: 1px solid #e2e8f0;
         background: transparent;
-        padding: 4px 14px;
+        padding: 6px 14px;
         font-size: 0.74rem;
         font-weight: 600;
-        color: #334155;
+        color: #475569;
         cursor: pointer;
         &.active {
           background: #ffffff;
-          color: #0f2447;
+          color: #0369a1;
           font-weight: 700;
+          box-shadow: 0 -2px 0 #1d8fe1 inset;
         }
       }
     }
     .tab-body {
-      padding: 8px 12px;
+      padding: 10px 14px;
       min-height: 92px;
+      background: #f8fafc;
       overflow-x: auto;
     }
     .bill-tbl {
@@ -601,10 +617,10 @@ interface VoucherLineDraft {
       background: #ffffff;
       th, td {
         border: 1px solid #cbd5e1;
-        padding: 3px 8px;
+        padding: 4px 8px;
         font-size: 0.74rem;
       }
-      th { background: #f1f5f9; font-weight: 700; }
+      th { background: #e8f1fb; color: #0f2447; font-weight: 700; }
     }
     @media (max-width: 720px) {
       .vh-pair { grid-template-columns: 96px 1fr; }
