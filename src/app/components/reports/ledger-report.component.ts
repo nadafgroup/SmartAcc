@@ -7,12 +7,13 @@ import { ReportService } from '../../services/report.service';
 import { AccountInfoService } from '../../services/account-info.service';
 import { FinancialYearService } from '../../services/financial-year.service';
 import { WorkspaceContextService } from '../../services/workspace-context.service';
+import { AccountPickerComponent } from '../../shared/account-picker/account-picker.component';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-ledger-report',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AccountPickerComponent],
   template: `
     <div class="page-container">
       <div class="card-modern">
@@ -35,18 +36,14 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
         </div>
         <div class="card-body">
           <div class="filter-bar">
-            <div style="min-width:290px;">
+            <div style="min-width:320px;">
               <label class="form-label mb-1">Account Ledger <span class="text-danger">*</span></label>
-              <input
-                type="text"
-                class="form-control"
-                list="ledger-accounts-list"
-                [(ngModel)]="accountSearch"
-                (ngModelChange)="onAccountSearchChange($event)"
-                placeholder="Type to search 1,663+ ledgers..." />
-              <datalist id="ledger-accounts-list">
-                <option *ngFor="let a of accounts" [value]="a.AccountCode + ' - ' + a.AccountName"></option>
-              </datalist>
+              <app-account-picker
+                [accounts]="accounts"
+                [selectedId]="accountId"
+                (selectedIdChange)="onAccountPicked($event)"
+                placeholder="Type to search account ledger...">
+              </app-account-picker>
             </div>
             <div><label class="form-label mb-1">From Date <small class="text-muted">(FY Start)</small></label><input type="date" class="form-control" [(ngModel)]="from" /></div>
             <div><label class="form-label mb-1">To Date <small class="text-muted">(Till Date)</small></label><input type="date" class="form-control" [(ngModel)]="to" /></div>
@@ -220,6 +217,12 @@ export class LedgerReportComponent implements OnInit, OnDestroy {
     if (reloadIfChanged && this.accountId) {
       this.load();
     }
+  }
+
+  onAccountPicked(id: number | string): void {
+    this.accountId = id || '';
+    if (this.accountId) this.load();
+    else this.ledger = null;
   }
 
   onAccountSearchChange(val: string): void {

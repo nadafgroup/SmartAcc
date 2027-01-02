@@ -79,26 +79,44 @@
 
             <div class="col-md-3 col-sm-6">
               <label class="form-label">State</label>
-              <select class="form-select" formControlName="StateID" (change)="onStateChange()">
-                <option [value]="null">-- Select State --</option>
-                <option *ngFor="let s of states" [value]="s.StateID">{{ s.StateName }}</option>
-              </select>
+              <app-search-select
+                [items]="states"
+                valueKey="StateID"
+                labelKey="StateName"
+                placeholder="Search state..."
+                emptyText="No matching state"
+                [emitNullOnClear]="true"
+                [selectedValue]="placeForm.get('StateID')?.value"
+                (selectedValueChange)="placeForm.get('StateID')?.setValue($event); onStateChange()">
+              </app-search-select>
             </div>
 
             <div class="col-md-3 col-sm-6">
               <label class="form-label">District</label>
-              <select class="form-select" formControlName="DistrictID" (change)="onDistrictChange()">
-                <option [value]="null">-- Select District --</option>
-                <option *ngFor="let d of filteredDistricts" [value]="d.DistrictID">{{ d.DistrictName }}</option>
-              </select>
+              <app-search-select
+                [items]="filteredDistricts"
+                valueKey="DistrictID"
+                labelKey="DistrictName"
+                placeholder="Search district..."
+                emptyText="No matching district"
+                [emitNullOnClear]="true"
+                [selectedValue]="placeForm.get('DistrictID')?.value"
+                (selectedValueChange)="placeForm.get('DistrictID')?.setValue($event); onDistrictChange()">
+              </app-search-select>
             </div>
 
             <div class="col-md-3 col-sm-6">
               <label class="form-label">Taluka</label>
-              <select class="form-select" formControlName="TalukaID">
-                <option [value]="null">-- Select Taluka --</option>
-                <option *ngFor="let t of filteredTalukas" [value]="t.TalukaID">{{ t.TalukaName }}</option>
-              </select>
+              <app-search-select
+                [items]="filteredTalukas"
+                valueKey="TalukaID"
+                labelKey="TalukaName"
+                placeholder="Search taluka..."
+                emptyText="No matching taluka"
+                [emitNullOnClear]="true"
+                [selectedValue]="placeForm.get('TalukaID')?.value"
+                (selectedValueChange)="placeForm.get('TalukaID')?.setValue($event)">
+              </app-search-select>
             </div>
 
             <div class="col-md-3 col-sm-6">

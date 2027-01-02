@@ -3,12 +3,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { GstConfigService } from '../../services/gst-config.service';
 import { AccountInfoService } from '../../services/account-info.service';
+import { AccountPickerComponent } from '../../shared/account-picker/account-picker.component';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-system-config',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AccountPickerComponent],
   template: `
     <div class="page-container">
       <div *ngIf="error" class="alert-modern alert-danger"><i class="bi bi-exclamation-circle-fill"></i> {{ error }}<button type="button" class="btn-close" (click)="error=''"></button></div>
@@ -28,23 +29,23 @@ import { AccountInfoService } from '../../services/account-info.service';
             <div class="cfg-title">General &amp; GST Ledger Accounts</div>
             <div class="row g-2">
               <div class="col-lg-4 col-md-6">
-                <div class="cfg-row"><label>Depreciation A/c</label><select class="form-select" [(ngModel)]="cfg.DepreciationAccountID"><option [ngValue]="null">-- None --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>Stock Transfer A/c</label><select class="form-select" [(ngModel)]="cfg.StockTransferAccountID"><option [ngValue]="null">-- None --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
+                <div class="cfg-row"><label>Depreciation A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.DepreciationAccountID ?? ''" (selectedIdChange)="cfg.DepreciationAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>Stock Transfer A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.StockTransferAccountID ?? ''" (selectedIdChange)="cfg.StockTransferAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
                 <div class="cfg-row"><label>Default SAC Code</label><input class="form-control" [(ngModel)]="cfg.DefaultSACCode" placeholder="998313" /></div>
                 <div class="cfg-row"><label>Default GST %</label><input type="number" class="form-control text-end" [(ngModel)]="cfg.DefaultGSTPercent" step="0.5" /></div>
               </div>
               <div class="col-lg-4 col-md-6">
-                <div class="cfg-row"><label>SGST A/c</label><select class="form-select" [(ngModel)]="cfg.SGSTAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>CGST A/c</label><select class="form-select" [(ngModel)]="cfg.CGSTAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>IGST A/c</label><select class="form-select" [(ngModel)]="cfg.IGSTAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>ITC Not Eligible</label><select class="form-select" [(ngModel)]="cfg.ITCNotEligibleAccountID"><option [ngValue]="null">-- None --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
+                <div class="cfg-row"><label>SGST A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.SGSTAccountID ?? ''" (selectedIdChange)="cfg.SGSTAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>CGST A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.CGSTAccountID ?? ''" (selectedIdChange)="cfg.CGSTAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>IGST A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.IGSTAccountID ?? ''" (selectedIdChange)="cfg.IGSTAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>ITC Not Eligible</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.ITCNotEligibleAccountID ?? ''" (selectedIdChange)="cfg.ITCNotEligibleAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
               </div>
               <div class="col-lg-4 col-md-6">
-                <div class="cfg-row"><label>SGST-RCM A/c</label><select class="form-select" [(ngModel)]="cfg.SGSTRCMAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>CGST-RCM A/c</label><select class="form-select" [(ngModel)]="cfg.CGSTRCMAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>IGST-RCM A/c</label><select class="form-select" [(ngModel)]="cfg.IGSTRCMAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>GST Input RCM A/c</label><select class="form-select" [(ngModel)]="cfg.GSTInputRCMAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>Cess Account</label><select class="form-select" [(ngModel)]="cfg.CessAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
+                <div class="cfg-row"><label>SGST-RCM A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.SGSTRCMAccountID ?? ''" (selectedIdChange)="cfg.SGSTRCMAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>CGST-RCM A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.CGSTRCMAccountID ?? ''" (selectedIdChange)="cfg.CGSTRCMAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>IGST-RCM A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.IGSTRCMAccountID ?? ''" (selectedIdChange)="cfg.IGSTRCMAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>GST Input RCM A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.GSTInputRCMAccountID ?? ''" (selectedIdChange)="cfg.GSTInputRCMAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>Cess Account</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.CessAccountID ?? ''" (selectedIdChange)="cfg.CessAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
               </div>
             </div>
 
@@ -64,7 +65,7 @@ import { AccountInfoService } from '../../services/account-info.service';
               <div class="col-md-7">
                 <div class="small fw-bold text-muted mb-1">Rounding Off</div>
                 <div class="d-flex align-items-center gap-3 flex-wrap">
-                  <select class="form-select" style="width:200px;" [(ngModel)]="cfg.RoundOffAccountID"><option [ngValue]="null">-- Round Off A/c --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select>
+                  <div style="width:260px;"><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.RoundOffAccountID ?? ''" (selectedIdChange)="cfg.RoundOffAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
                   <label class="form-check mb-0"><input class="form-check-input" type="checkbox" [(ngModel)]="cfg.RoundOffAuto" /> Auto</label>
                   <div class="d-inline-flex align-items-center gap-1"><span class="small fw-semibold">Mid Point</span><input type="number" class="form-control text-end" style="width:70px;" [(ngModel)]="cfg.RoundOffMidPoint" /></div>
                 </div>
@@ -84,12 +85,12 @@ import { AccountInfoService } from '../../services/account-info.service';
             <div class="col-lg-5">
               <div class="cfg-box h-100">
                 <div class="cfg-title">Purchase Defaults &amp; TDS</div>
-                <div class="cfg-row"><label>Debit Note A/c</label><select class="form-select" [(ngModel)]="cfg.PurDebitNoteAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>Rebate A/c</label><select class="form-select" [(ngModel)]="cfg.PurRebateAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>P &amp; F A/c</label><select class="form-select" [(ngModel)]="cfg.PurPFAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>Freight A/c</label><select class="form-select" [(ngModel)]="cfg.PurFreightAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>TCS Receivable</label><select class="form-select" [(ngModel)]="cfg.PurTCSReceivableAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                <div class="cfg-row"><label>TDS Payable</label><select class="form-select" [(ngModel)]="cfg.PurTDSPayableAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
+                <div class="cfg-row"><label>Debit Note A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.PurDebitNoteAccountID ?? ''" (selectedIdChange)="cfg.PurDebitNoteAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>Rebate A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.PurRebateAccountID ?? ''" (selectedIdChange)="cfg.PurRebateAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>P &amp; F A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.PurPFAccountID ?? ''" (selectedIdChange)="cfg.PurPFAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>Freight A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.PurFreightAccountID ?? ''" (selectedIdChange)="cfg.PurFreightAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>TCS Receivable</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.PurTCSReceivableAccountID ?? ''" (selectedIdChange)="cfg.PurTCSReceivableAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                <div class="cfg-row"><label>TDS Payable</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.PurTDSPayableAccountID ?? ''" (selectedIdChange)="cfg.PurTDSPayableAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
                 <div class="row g-2 mt-1">
                   <div class="col-7"><label class="small fw-bold">TDS Limit (₹)</label><input type="number" class="form-control text-end" [(ngModel)]="cfg.PurTDSLimit" /></div>
                   <div class="col-5"><label class="small fw-bold">TDS Rate %</label><input type="number" class="form-control text-end" step="0.01" [(ngModel)]="cfg.PurTDSRate" /></div>
@@ -102,11 +103,11 @@ import { AccountInfoService } from '../../services/account-info.service';
                 <div class="cfg-title">Sales Defaults &amp; TCS Criteria</div>
                 <div class="row g-3">
                   <div class="col-md-7">
-                    <div class="cfg-row"><label>Credit / Debit Note</label><select class="form-select" [(ngModel)]="cfg.SalDebitNoteAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                    <div class="cfg-row"><label>Rebate A/c</label><select class="form-select" [(ngModel)]="cfg.SalRebateAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                    <div class="cfg-row"><label>P &amp; F A/c</label><select class="form-select" [(ngModel)]="cfg.SalPFAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                    <div class="cfg-row"><label>Freight A/c</label><select class="form-select" [(ngModel)]="cfg.SalFreightAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
-                    <div class="cfg-row"><label>TCS Payable</label><select class="form-select" [(ngModel)]="cfg.SalTCSPayableAccountID"><option [ngValue]="null">-- Select --</option><option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option></select></div>
+                    <div class="cfg-row"><label>Credit / Debit Note</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.SalDebitNoteAccountID ?? ''" (selectedIdChange)="cfg.SalDebitNoteAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                    <div class="cfg-row"><label>Rebate A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.SalRebateAccountID ?? ''" (selectedIdChange)="cfg.SalRebateAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                    <div class="cfg-row"><label>P &amp; F A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.SalPFAccountID ?? ''" (selectedIdChange)="cfg.SalPFAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                    <div class="cfg-row"><label>Freight A/c</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.SalFreightAccountID ?? ''" (selectedIdChange)="cfg.SalFreightAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
+                    <div class="cfg-row"><label>TCS Payable</label><app-account-picker [accounts]="accounts" [emitNullOnClear]="true" [selectedId]="cfg.SalTCSPayableAccountID ?? ''" (selectedIdChange)="cfg.SalTCSPayableAccountID = $event === '' ? null : $event" placeholder="Search account..."></app-account-picker></div>
                   </div>
                   <div class="col-md-5">
                     <div class="p-2 rounded border bg-light">

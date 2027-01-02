@@ -81,12 +81,16 @@
 
             <div class="col-md-3 col-sm-6">
               <label class="form-label">State Name <span class="text-danger">*</span></label>
-              <select class="form-select" formControlName="StateID">
-                <option [value]="null">-- Select State --</option>
-                <option *ngFor="let state of states" [value]="state.StateID">
-                  {{ state.StateName }}
-                </option>
-              </select>
+              <app-search-select
+                [items]="states"
+                valueKey="StateID"
+                labelKey="StateName"
+                placeholder="Search state..."
+                emptyText="No matching state"
+                [emitNullOnClear]="true"
+                [selectedValue]="districtForm.get('StateID')?.value"
+                (selectedValueChange)="districtForm.get('StateID')?.setValue($event); districtForm.get('StateID')?.markAsTouched()">
+              </app-search-select>
               <div *ngIf="districtForm.get('StateID')?.invalid && districtForm.get('StateID')?.touched" 
                    class="text-danger small">
                 <i class="bi bi-exclamation-circle"></i> Please select a state

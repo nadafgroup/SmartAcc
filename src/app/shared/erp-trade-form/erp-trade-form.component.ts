@@ -2,6 +2,8 @@ import { Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChange
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DssToolbarComponent } from '../dss-toolbar/dss-toolbar.component';
+import { AccountPickerComponent } from '../account-picker/account-picker.component';
+import { SearchSelectComponent } from '../search-select/search-select.component';
 import { GstConfigService } from '../../services/gst-config.service';
 import { WorkspaceContextService } from '../../services/workspace-context.service';
 
@@ -55,7 +57,7 @@ export interface ErpChargeRow {
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-erp-trade-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, DssToolbarComponent],
+  imports: [CommonModule, FormsModule, DssToolbarComponent, AccountPickerComponent, SearchSelectComponent],
   templateUrl: './erp-trade-form.component.html',
   styleUrls: ['./erp-trade-form.component.scss']
 })

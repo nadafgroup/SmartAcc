@@ -1,5 +1,6 @@
 import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
 import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { AccountPickerComponent } from '../../shared/account-picker/account-picker.component';
 import { Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -12,7 +13,7 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-opening-balance',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, DssGridComponent, DssToolbarComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, DssGridComponent, DssToolbarComponent, AccountPickerComponent],
   templateUrl: './opening-balance.component.html',
   styleUrls: ['./opening-balance.component.scss']
 })

@@ -91,8 +91,8 @@ import { FormsModule } from '@angular/forms';
       transition: border-color 0.12s, box-shadow 0.12s;
     }
     .ap-input-box:focus-within {
-      border-color: #0284c7;
-      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.18);
+      border-color: #1d8fe1;
+      box-shadow: 0 0 0 2px rgba(29, 143, 225, 0.18);
     }
     .ap-compact .ap-input-box {
       height: 26px;
@@ -103,7 +103,7 @@ import { FormsModule } from '@angular/forms';
     }
     .ap-compact .ap-input-box:hover,
     .ap-compact .ap-input-box:focus-within {
-      border-color: #0284c7;
+      border-color: #1d8fe1;
       background: #ffffff;
     }
     .ap-disabled .ap-input-box {
@@ -240,7 +240,7 @@ import { FormsModule } from '@angular/forms';
 })
 export class AccountPickerComponent implements OnChanges {
   @Input() accounts: any[] = [];
-  @Input() selectedId: number | string = '';
+  @Input() selectedId: number | string | null | undefined = '';
   @Input() placeholder = 'Type to search account...';
   @Input() disabled = false;
   @Input() compact = false;
@@ -251,6 +251,8 @@ export class AccountPickerComponent implements OnChanges {
   @Input() preferMgCodes: number[] | null = null;
   /** Optional account ID to exclude (e.g. header account in Contra) */
   @Input() excludeId: number | string | null = null;
+  /** Emit null instead of '' when cleared (for nullable FK fields) */
+  @Input() emitNullOnClear = false;
 
   @Output() selectedIdChange = new EventEmitter<number | string>();
   @Output() accountSelected = new EventEmitter<any | null>();
@@ -440,10 +442,11 @@ export class AccountPickerComponent implements OnChanges {
   clear(ev: Event): void {
     ev.preventDefault();
     ev.stopPropagation();
-    this.selectedId = '';
+    const emptyVal = this.emitNullOnClear ? null : '';
+    this.selectedId = emptyVal as any;
     this.query = '';
     this.editing = true;
-    this.selectedIdChange.emit('');
+    this.selectedIdChange.emit(emptyVal as any);
     this.accountSelected.emit(null);
     this.refreshList(false);
     this.isOpen = true;

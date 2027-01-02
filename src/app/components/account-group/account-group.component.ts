@@ -1,5 +1,6 @@
 import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
 import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.component';
+import { SearchSelectComponent } from '../../shared/search-select/search-select.component';
 import { Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -12,7 +13,7 @@ import { AccountGroupService, AccountGroup } from '../../services/account-group.
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-account-group',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, DssGridComponent, DssToolbarComponent],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, DssGridComponent, DssToolbarComponent, SearchSelectComponent],
   templateUrl: './account-group.component.html',
   styleUrls: ['./account-group.component.scss']
 })

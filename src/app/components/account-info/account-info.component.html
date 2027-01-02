@@ -81,12 +81,17 @@
 
             <div class="col-md-3 col-sm-6">
               <label class="form-label">Account Group <span class="text-danger">*</span></label>
-              <select class="form-select" formControlName="GroupID">
-                <option value="">Select Group</option>
-                <option *ngFor="let group of groups" [value]="group.GroupID">
-                  {{ group.GroupName }}
-                </option>
-              </select>
+              <app-search-select
+                [items]="groups"
+                valueKey="GroupID"
+                labelKey="GroupName"
+                codeKey="GroupCode"
+                subLabelKey="GroupType"
+                placeholder="Type to search group..."
+                emptyText="No matching group"
+                [selectedValue]="accountForm.get('GroupID')?.value"
+                (selectedValueChange)="accountForm.get('GroupID')?.setValue($event); accountForm.get('GroupID')?.markAsTouched()">
+              </app-search-select>
               <div *ngIf="accountForm.get('GroupID')?.invalid && accountForm.get('GroupID')?.touched" 
                    class="text-danger small">
                 <i class="bi bi-exclamation-circle"></i> Required

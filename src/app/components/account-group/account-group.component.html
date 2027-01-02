@@ -81,18 +81,30 @@
 
             <div class="col-md-3 col-sm-6">
               <label class="form-label">Main Group (mst002)</label>
-              <select class="form-select" formControlName="MainGroupID" (ngModelChange)="onMainGroupChange()">
-                <option [ngValue]="null">Select Main Group</option>
-                <option *ngFor="let mg of mainGroups" [ngValue]="mg.MainGroupID">{{ mg.MainGroupName }}</option>
-              </select>
+              <app-search-select
+                [items]="mainGroups"
+                valueKey="MainGroupID"
+                labelKey="MainGroupName"
+                placeholder="Search main group..."
+                emptyText="No matching main group"
+                [emitNullOnClear]="true"
+                [selectedValue]="groupForm.get('MainGroupID')?.value"
+                (selectedValueChange)="groupForm.get('MainGroupID')?.setValue($event); onMainGroupChange()">
+              </app-search-select>
             </div>
 
             <div class="col-md-3 col-sm-6">
               <label class="form-label">Primary Account Group (mst001)</label>
-              <select class="form-select" formControlName="ParentGroupID">
-                <option [ngValue]="null">None (Top Level)</option>
-                <option *ngFor="let pg of primaryGroups" [ngValue]="pg.PrimaryGroupID">{{ pg.PrimaryGroupName }}</option>
-              </select>
+              <app-search-select
+                [items]="primaryGroups"
+                valueKey="PrimaryGroupID"
+                labelKey="PrimaryGroupName"
+                placeholder="Search primary group..."
+                emptyText="No matching primary group"
+                [emitNullOnClear]="true"
+                [selectedValue]="groupForm.get('ParentGroupID')?.value"
+                (selectedValueChange)="groupForm.get('ParentGroupID')?.setValue($event)">
+              </app-search-select>
             </div>
 
             <div class="col-md-3 col-sm-6">

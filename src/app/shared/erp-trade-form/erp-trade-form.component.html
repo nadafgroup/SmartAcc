@@ -36,10 +36,13 @@
       </div>
       <div class="h-row">
         <label>Account</label>
-        <select [(ngModel)]="header.PartyAccountID" (ngModelChange)="onPartyChange()" [disabled]="viewOnly">
-          <option value="">Select {{ partyLabel }}</option>
-          <option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option>
-        </select>
+        <app-account-picker
+          [accounts]="accounts"
+          [selectedId]="header.PartyAccountID"
+          (selectedIdChange)="header.PartyAccountID = $event; onPartyChange()"
+          [placeholder]="'Search ' + partyLabel + '...'"
+          [disabled]="viewOnly">
+        </app-account-picker>
       </div>
       <div class="h-row h-inline">
         <label>Credit Days</label>
@@ -206,22 +209,40 @@
             <tr *ngFor="let it of items; let i = index" [class.sel-row]="i===selectedIndex" (click)="selectRow(i)">
               <td class="text-center idx-col">{{ i + 1 | number:'2.0-0' }}</td>
               <td *ngIf="!isNonTrading">
-                <select [(ngModel)]="it.ProductID" (ngModelChange)="onProductChange(it)" [disabled]="viewOnly">
-                  <option value="">-- Select Product --</option>
-                  <option *ngFor="let p of products" [ngValue]="p.ProductID">{{ p.ProductName }}</option>
-                </select>
+                <app-search-select
+                  [items]="products"
+                  valueKey="ProductID"
+                  labelKey="ProductName"
+                  codeKey="ProductCode"
+                  subLabelKey="Category"
+                  [extraSearchKeys]="['HSNCode']"
+                  [compact]="true"
+                  placeholder="Search product..."
+                  emptyText="No matching product"
+                  [selectedValue]="it.ProductID"
+                  (selectedValueChange)="it.ProductID = $event; onProductChange(it)"
+                  [disabled]="viewOnly">
+                </app-search-select>
               </td>
               <td *ngIf="isNonTrading && side==='purchase'">
-                <select [(ngModel)]="it.ExpenseAccountID" [disabled]="viewOnly">
-                  <option value="">-- Select Account --</option>
-                  <option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option>
-                </select>
+                <app-account-picker
+                  [accounts]="accounts"
+                  [compact]="true"
+                  [selectedId]="it.ExpenseAccountID ?? ''"
+                  (selectedIdChange)="it.ExpenseAccountID = $event"
+                  placeholder="Search expense A/c..."
+                  [disabled]="viewOnly">
+                </app-account-picker>
               </td>
               <td *ngIf="isNonTrading && side==='sales'">
-                <select [(ngModel)]="it.IncomeAccountID" [disabled]="viewOnly">
-                  <option value="">-- Select Account --</option>
-                  <option *ngFor="let a of accounts" [ngValue]="a.AccountID">{{ a.AccountName }}</option>
-                </select>
+                <app-account-picker
+                  [accounts]="accounts"
+                  [compact]="true"
+                  [selectedId]="it.IncomeAccountID ?? ''"
+                  (selectedIdChange)="it.IncomeAccountID = $event"
+                  placeholder="Search income A/c..."
+                  [disabled]="viewOnly">
+                </app-account-picker>
               </td>
               <td *ngIf="isNonTrading"><input type="text" [(ngModel)]="it.Description" placeholder="Description" [readonly]="viewOnly" /></td>
               <td *ngIf="isNonTrading"><input type="text" [(ngModel)]="it.HSNSAC" placeholder="9983" [readonly]="viewOnly" /></td>

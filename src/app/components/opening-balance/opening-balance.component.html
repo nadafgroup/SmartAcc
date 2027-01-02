@@ -67,12 +67,15 @@
           <div class="row g-3">
             <div class="col-md-4 col-sm-6">
               <label class="form-label">Account <span class="text-danger">*</span></label>
-              <select class="form-select" formControlName="AccountID" [class.is-invalid]="openingBalanceForm.get('AccountID')?.invalid && openingBalanceForm.get('AccountID')?.touched">
-                <option value="">Select Account</option>
-                <option *ngFor="let acc of accounts" [value]="acc.AccountID">
-                  {{ acc.AccountCode }} - {{ acc.AccountName }}
-                </option>
-              </select>
+              <app-account-picker
+                [accounts]="accounts"
+                [selectedId]="openingBalanceForm.get('AccountID')?.value"
+                (selectedIdChange)="openingBalanceForm.get('AccountID')?.setValue($event); openingBalanceForm.get('AccountID')?.markAsTouched()"
+                placeholder="Type to search account...">
+              </app-account-picker>
+              <div *ngIf="openingBalanceForm.get('AccountID')?.invalid && openingBalanceForm.get('AccountID')?.touched" class="text-danger small mt-1">
+                Account is required
+              </div>
               <div class="invalid-feedback">Account is required</div>
             </div>
 
