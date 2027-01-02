@@ -81,7 +81,7 @@ function buildScopeConditions(alias, params, override = null) {
  */
 async function ensureScopeColumns(pool) {
     try {
-        for (const file of ['add-notes-and-quotations.sql', 'add-firm-branch-year-scope.sql', 'add-free-qty.sql', 'add-branch-transfers.sql', 'add-branch-gstin.sql']) {
+        for (const file of ['add-notes-and-quotations.sql', 'add-firm-branch-year-scope.sql', 'add-free-qty.sql', 'add-branch-transfers.sql', 'add-branch-gstin.sql', 'add-product-catalog-hsn.sql']) {
             const sqlPath = path.join(__dirname, '../db', file);
             if (fs.existsSync(sqlPath)) {
                 const sql = fs.readFileSync(sqlPath, 'utf8');

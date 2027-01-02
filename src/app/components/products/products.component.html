@@ -59,78 +59,127 @@
         
         <form [formGroup]="productForm" (ngSubmit)="onSubmit()">
           <div class="row g-3">
-            <div class="col-md-3 col-sm-6">
+            <div class="col-md-2 col-sm-6">
               <label class="form-label">Product Code <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" formControlName="ProductCode" 
-                     placeholder="e.g., PRD001">
-              <div *ngIf="productForm.get('ProductCode')?.invalid && productForm.get('ProductCode')?.touched" 
-                   class="text-danger small">
-                <i class="bi bi-exclamation-circle"></i> Required
-              </div>
+              <input type="text" class="form-control" formControlName="ProductCode" placeholder="e.g., P-10">
             </div>
-
-            <div class="col-md-3 col-sm-6">
+            <div class="col-md-4 col-sm-6">
               <label class="form-label">Product Name <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" formControlName="ProductName" 
-                     placeholder="e.g., Laptop">
-              <div *ngIf="productForm.get('ProductName')?.invalid && productForm.get('ProductName')?.touched" 
-                   class="text-danger small">
-                <i class="bi bi-exclamation-circle"></i> Required
-              </div>
+              <input type="text" class="form-control" formControlName="ProductName" placeholder="e.g., ROUNDUP 1LTR-BAYER">
+            </div>
+            <div class="col-md-3 col-sm-6">
+              <label class="form-label">Product Title (Auto HSN/GST)</label>
+              <app-search-select [items]="titles" valueKey="TitleID" labelKey="TitleName" codeKey="HSNCode" subLabelKey="GroupName"
+                [emitNullOnClear]="true" placeholder="Search title..." [selectedValue]="productForm.get('TitleID')?.value"
+                (selectedValueChange)="onTitlePick($event)">
+              </app-search-select>
+            </div>
+            <div class="col-md-3 col-sm-6">
+              <label class="form-label">Product Alias</label>
+              <input type="text" class="form-control" formControlName="Alias" placeholder="Short alias">
             </div>
 
             <div class="col-md-3 col-sm-6">
-              <label class="form-label">Category <span class="text-danger">*</span></label>
-              <select class="form-select" formControlName="Category">
-                <option value="">Select Category</option>
-                <option *ngFor="let cat of categories" [value]="cat">{{ cat }}</option>
+              <label class="form-label">Product Group</label>
+              <app-search-select [items]="groups" valueKey="GroupID" labelKey="GroupName" [emitNullOnClear]="true"
+                placeholder="Search group..." [selectedValue]="productForm.get('GroupID')?.value"
+                (selectedValueChange)="onGroupPick($event)">
+              </app-search-select>
+            </div>
+            <div class="col-md-3 col-sm-6">
+              <label class="form-label">Manufacturer</label>
+              <app-search-select [items]="mfgs" valueKey="MfgID" labelKey="MfgName" codeKey="MfgCode" [emitNullOnClear]="true"
+                placeholder="Search manufacturer..." [selectedValue]="productForm.get('MfgID')?.value"
+                (selectedValueChange)="productForm.get('MfgID')?.setValue($event)">
+              </app-search-select>
+            </div>
+            <div class="col-md-3 col-sm-6">
+              <label class="form-label">HSN / SAC Code <span class="text-primary">*</span></label>
+              <app-search-select [items]="hsnList" valueKey="HSNCode" labelKey="HSNCode" subLabelKey="Description" [emitNullOnClear]="true"
+                placeholder="Search HSN..." [selectedValue]="productForm.get('HSNCode')?.value"
+                (selectedValueChange)="onHsnPick($event)">
+              </app-search-select>
+            </div>
+            <div class="col-md-3 col-sm-6">
+              <label class="form-label">GST Rate %</label>
+              <input type="number" class="form-control text-end" formControlName="GSTRate" step="0.5" placeholder="18">
+            </div>
+
+            <div class="col-md-2 col-sm-6">
+              <label class="form-label">Pack Unit</label>
+              <select class="form-select" formControlName="PackUnitID">
+                <option [ngValue]="null">-- Unit --</option>
+                <option *ngFor="let u of units" [ngValue]="u.UnitID">{{ u.UnitCode }}</option>
               </select>
-              <div *ngIf="productForm.get('Category')?.invalid && productForm.get('Category')?.touched" 
-                   class="text-danger small">
-                <i class="bi bi-exclamation-circle"></i> Required
-              </div>
+            </div>
+            <div class="col-md-2 col-sm-6">
+              <label class="form-label">Pack Size</label>
+              <input type="number" class="form-control text-end" formControlName="PackSize" step="0.01">
+            </div>
+            <div class="col-md-2 col-sm-6">
+              <label class="form-label">Stock Unit</label>
+              <select class="form-select" formControlName="StockUnitID">
+                <option [ngValue]="null">-- Unit --</option>
+                <option *ngFor="let u of units" [ngValue]="u.UnitID">{{ u.UnitCode }}</option>
+              </select>
+            </div>
+            <div class="col-md-2 col-sm-6">
+              <label class="form-label">Case Qty</label>
+              <input type="number" class="form-control text-end" formControlName="CaseQty" step="1">
+            </div>
+            <div class="col-md-2 col-sm-6">
+              <label class="form-label">Order On</label>
+              <select class="form-select" formControlName="OrderOn">
+                <option value="Case">Case</option>
+                <option value="Unit">Unit</option>
+              </select>
+            </div>
+            <div class="col-md-2 col-sm-6">
+              <label class="form-label">MFMS Id</label>
+              <input type="text" class="form-control" formControlName="MFMSId">
             </div>
 
-            <div class="col-md-3 col-sm-6">
-              <label class="form-label">Price <span class="text-danger">*</span></label>
-              <input type="number" class="form-control" formControlName="Price" 
-                     step="0.01" placeholder="0.00">
-              <div *ngIf="productForm.get('Price')?.invalid && productForm.get('Price')?.touched" 
-                   class="text-danger small">
-                <i class="bi bi-exclamation-circle"></i> Required (min 0)
-              </div>
+            <div class="col-md-2 col-sm-6">
+              <label class="form-label">Category <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" formControlName="Category" placeholder="e.g., PESTICIDE">
+            </div>
+            <div class="col-md-2 col-sm-6">
+              <label class="form-label">Purchase Rate</label>
+              <input type="number" class="form-control text-end" formControlName="PurchaseRate" step="0.01">
+            </div>
+            <div class="col-md-2 col-sm-6">
+              <label class="form-label">Selling Price <span class="text-danger">*</span></label>
+              <input type="number" class="form-control text-end" formControlName="Price" step="0.01">
+            </div>
+            <div class="col-md-2 col-sm-6">
+              <label class="form-label">MRP</label>
+              <input type="number" class="form-control text-end" formControlName="MRP" step="0.01">
+            </div>
+            <div class="col-md-2 col-sm-6">
+              <label class="form-label">Stock Qty <span class="text-danger">*</span></label>
+              <input type="number" class="form-control text-end" formControlName="StockQuantity" step="1">
+            </div>
+            <div class="col-md-2 col-sm-6">
+              <label class="form-label">Min. Res. Qty</label>
+              <input type="number" class="form-control text-end" formControlName="MinResQty" step="1">
             </div>
 
-            <div class="col-md-3 col-sm-6">
-              <label class="form-label">Stock Quantity <span class="text-danger">*</span></label>
-              <input type="number" class="form-control" formControlName="StockQuantity" 
-                     step="1" placeholder="0">
-              <div *ngIf="productForm.get('StockQuantity')?.invalid && productForm.get('StockQuantity')?.touched" 
-                   class="text-danger small">
-                <i class="bi bi-exclamation-circle"></i> Required (min 0)
-              </div>
+            <div class="col-md-8 col-sm-12">
+              <label class="form-label">Remarks</label>
+              <input type="text" class="form-control" formControlName="Remarks" placeholder="Additional notes...">
             </div>
-
-            <div class="col-md-3 col-sm-6">
+            <div class="col-md-4 col-sm-6">
               <label class="form-label">Status</label>
               <div class="form-switch mt-2">
                 <input class="form-check-input" type="checkbox" formControlName="IsActive" id="isActive">
                 <label class="form-check-label" for="isActive">
-                  <span class="badge" [class.badge-active]="productForm.get('IsActive')?.value"
-                                       [class.badge-inactive]="!productForm.get('IsActive')?.value">
+                  <span class="badge" [class.badge-active]="productForm.get('IsActive')?.value" [class.badge-inactive]="!productForm.get('IsActive')?.value">
                     {{ productForm.get('IsActive')?.value ? 'Active' : 'Inactive' }}
                   </span>
                 </label>
               </div>
             </div>
-
-            <div class="col-md-6 col-sm-12">
-              <label class="form-label">Remarks</label>
-              <input type="text" class="form-control" formControlName="Remarks" 
-                     placeholder="Additional notes...">
-            </div>
           </div>
-
         </form>
       </div>
     </div>

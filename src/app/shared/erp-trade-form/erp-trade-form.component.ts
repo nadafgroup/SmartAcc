@@ -215,8 +215,16 @@ export class ErpTradeFormComponent implements OnInit, OnChanges {
   onProductChange(it: ErpLineItem): void {
     const p = this.products.find(x => x.ProductID == it.ProductID);
     if (p) {
-      it.Rate = Number(p.Price || 0);
+      it.Rate = Number(p.Price || p.PurchaseRate || 0);
       if (!it.MRP) it.MRP = Number(p.MRP || p.Price || 0);
+      if (p.HSNCode) it.HSNSAC = String(p.HSNCode);
+      if (p.GSTRate !== undefined && p.GSTRate !== null && Number(p.GSTRate) > 0 && this.header?.TaxType !== 'Exempt') {
+        it.TaxPercent = Number(p.GSTRate);
+        this.onTaxPctChange(it);
+      }
+      if (!it.UnitID && (p.StockUnitID || p.PackUnitID)) {
+        it.UnitID = p.StockUnitID || p.PackUnitID;
+      }
     }
   }
 

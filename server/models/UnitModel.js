@@ -13,13 +13,15 @@ class UnitModel {
 
     static async create(data) {
         const res = await getPool().query(`
-            INSERT INTO "Units" ("UnitCode", "UnitName", "DecimalPlaces", "IsActive", "Remarks")
-            VALUES ($1, $2, $3, $4, $5)
+            INSERT INTO "Units" ("UnitCode", "UnitName", "DecimalPlaces", "UQC", "MFMSCode", "IsActive", "Remarks")
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
             RETURNING *
         `, [
             data.UnitCode,
             data.UnitName,
             data.DecimalPlaces ?? 2,
+            data.UQC || '',
+            data.MFMSCode || '',
             toBool(data.IsActive, true),
             data.Remarks || ''
         ]);
@@ -32,8 +34,10 @@ class UnitModel {
             SET "UnitCode" = $2,
                 "UnitName" = $3,
                 "DecimalPlaces" = $4,
-                "IsActive" = $5,
-                "Remarks" = $6,
+                "UQC" = $5,
+                "MFMSCode" = $6,
+                "IsActive" = $7,
+                "Remarks" = $8,
                 "ModifiedDate" = NOW()
             WHERE "UnitID" = $1
             RETURNING *
@@ -42,6 +46,8 @@ class UnitModel {
             data.UnitCode,
             data.UnitName,
             data.DecimalPlaces ?? 2,
+            data.UQC || '',
+            data.MFMSCode || '',
             toBool(data.IsActive, true),
             data.Remarks || ''
         ]);

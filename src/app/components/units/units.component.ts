@@ -62,6 +62,14 @@ import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.compon
                   <input type="number" class="form-control" formControlName="DecimalPlaces" min="0" max="4" />
                 </div>
                 <div class="col-md-3 col-sm-6">
+                  <label class="form-label">UQC (GST Unit Code)</label>
+                  <input type="text" class="form-control" formControlName="UQC" placeholder="e.g., KGS-Kilograms" />
+                </div>
+                <div class="col-md-3 col-sm-6">
+                  <label class="form-label">MFMS Id</label>
+                  <input type="text" class="form-control" formControlName="MFMSCode" placeholder="Optional MFMS code" />
+                </div>
+                <div class="col-md-3 col-sm-6">
                   <label class="form-label">Status</label>
                   <div class="form-switch">
                     <input class="form-check-input" type="checkbox" formControlName="IsActive" id="unitActive" />
@@ -97,10 +105,11 @@ export class UnitsComponent implements OnInit {
   form: FormGroup;
 
   gridColumns: DssGridColumn[] = [
-    { key: 'UnitCode', label: 'Unit Code', width: '130px' },
-    { key: 'UnitName', label: 'Unit Name', width: '240px' },
-    { key: 'DecimalPlaces', label: 'Decimals', type: 'number', width: '110px' },
-    { key: 'Remarks', label: 'Remarks', width: '240px' },
+    { key: 'UnitCode', label: 'Unit Code', width: '110px' },
+    { key: 'UnitName', label: 'Unit Name', width: '200px' },
+    { key: 'UQC', label: 'UQC', width: '150px' },
+    { key: 'MFMSCode', label: 'MFMS Id', width: '120px' },
+    { key: 'DecimalPlaces', label: 'Decimals', type: 'number', width: '90px' },
     { key: 'IsActive', label: 'Status', type: 'status', width: '100px' }
   ];
 
@@ -108,6 +117,8 @@ export class UnitsComponent implements OnInit {
     this.form = this.fb.group({
       UnitCode: ['', Validators.required],
       UnitName: ['', Validators.required],
+      UQC: [''],
+      MFMSCode: [''],
       DecimalPlaces: [2],
       IsActive: [true],
       Remarks: ['']
@@ -127,7 +138,7 @@ export class UnitsComponent implements OnInit {
   startNew(): void { this.isEditMode = false; this.editId = null; this.resetForm(); this.showForm = true; }
   editUnit(u: Unit): void { this.isEditMode = true; this.editId = u.UnitID || null; this.form.patchValue(u); this.showForm = true; }
   closeForm(): void { this.showForm = false; this.isEditMode = false; this.editId = null; this.selectedRowId = null; this.resetForm(); }
-  resetForm(): void { this.form.reset({ UnitCode: '', UnitName: '', DecimalPlaces: 2, IsActive: true, Remarks: '' }); this.error = ''; }
+  resetForm(): void { this.form.reset({ UnitCode: '', UnitName: '', UQC: '', MFMSCode: '', DecimalPlaces: 2, IsActive: true, Remarks: '' }); this.error = ''; }
   onPrint(): void { window.print(); }
 
   onSubmit(): void {

@@ -68,9 +68,15 @@ export class SidebarComponent implements OnChanges {
           icon: 'bi-box-seam',
           expanded: true,
           items: [
+            { id: 'product-groups', label: 'Product Groups', icon: 'bi-collection', route: '/masters/product-groups' },
+            { id: 'product-titles', label: 'Product Titles & HSN', icon: 'bi-tags', route: '/masters/product-titles' },
             { id: 'products', label: 'Product Catalog', icon: 'bi-box-seam', route: '/products' },
+            { id: 'manufacturers', label: 'Manufacturer Info', icon: 'bi-building', route: '/masters/manufacturers' },
+            { id: 'technicals', label: 'Technical / Content', icon: 'bi-eyedropper', route: '/masters/technicals' },
             { id: 'units', label: 'Units of Measure (UOM)', icon: 'bi-rulers', route: '/units' },
-            { id: 'tax-rates', label: 'GST & Tax Master', icon: 'bi-percent', route: '/tax-rates' }
+            { id: 'hsn-master', label: 'HSN / SAC Master', icon: 'bi-upc-scan', route: '/masters/hsn' },
+            { id: 'gst-rate-update', label: 'GST Rate Item-Wise', icon: 'bi-percent', route: '/masters/gst-rate-update' },
+            { id: 'tax-rates', label: 'GST & Tax Master', icon: 'bi-calculator', route: '/tax-rates' }
           ]
         },
         {

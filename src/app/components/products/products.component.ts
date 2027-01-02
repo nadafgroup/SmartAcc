@@ -5,6 +5,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
 import { ProductsService } from '../../services/products.service.js';
+import { ProductCatalogService } from '../../services/product-catalog.service';
+import { UnitService } from '../../services/unit.service';
+import { SearchSelectComponent } from '../../shared/search-select/search-select.component';
 
 interface Product {
   ProductID?: number;
@@ -23,7 +26,7 @@ interface Product {
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-products',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule, DssGridComponent, DssToolbarComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule, DssGridComponent, DssToolbarComponent, SearchSelectComponent],
   templateUrl: './products.component.html',
   styleUrls: ['./products.component.scss']
 })
@@ -77,17 +80,29 @@ export class ProductsComponent implements OnInit {
   isFormFilled: boolean = false;
 
   productForm!: FormGroup;
-  categories: string[] = ['Electronics', 'Furniture', 'Clothing', 'Food', 'Books', 'Office Supplies', 'Other'];
+  categories: string[] = ['FERTILIZER', 'PESTICIDE', 'SEED', 'PUMP', 'Electronics', 'Furniture', 'Clothing', 'Food', 'Books', 'Office Supplies', 'Other'];
+  titles: any[] = [];
+  groups: any[] = [];
+  mfgs: any[] = [];
+  hsnList: any[] = [];
+  units: any[] = [];
 
   constructor(
     private fb: FormBuilder,
     private productsService: ProductsService,
+    private catalogService: ProductCatalogService,
+    private unitService: UnitService,
     private router: Router
   ) {}
 
   ngOnInit(): void {
     this.initForm();
     this.loadProducts();
+    this.catalogService.getTitlesAll().subscribe({ next: r => this.titles = r.data || [] });
+    this.catalogService.getGroupsAll().subscribe({ next: r => this.groups = r.data || [] });
+    this.catalogService.getMfgAll().subscribe({ next: r => this.mfgs = r.data || [] });
+    this.catalogService.getHsnAll().subscribe({ next: r => this.hsnList = r.data || [] });
+    this.unitService.getAll().subscribe({ next: r => this.units = r.data || [] });
   }
 
   initForm(): void {
@@ -97,6 +112,23 @@ export class ProductsComponent implements OnInit {
       Category: ['', [Validators.required]],
       Price: [0, [Validators.required, Validators.min(0)]],
       StockQuantity: [0, [Validators.required, Validators.min(0)]],
+      Alias: [''],
+      TitleID: [null],
+      GroupID: [null],
+      MfgID: [null],
+      HSNCode: [''],
+      GSTRate: [0],
+      PackUnitID: [null],
+      PackSize: [1],
+      StockUnitID: [null],
+      StockPack: [1],
+      CaseQty: [1],
+      OrderOn: ['Case'],
+      OrderQty: [1],
+      MinResQty: [0],
+      PurchaseRate: [0],
+      MRP: [0],
+      MFMSId: [''],
       IsActive: [true],
       Remarks: ['']
     });
@@ -180,6 +212,23 @@ export class ProductsComponent implements OnInit {
       Category: product.Category,
       Price: product.Price,
       StockQuantity: product.StockQuantity,
+      Alias: (product as any).Alias || '',
+      TitleID: (product as any).TitleID || null,
+      GroupID: (product as any).GroupID || null,
+      MfgID: (product as any).MfgID || null,
+      HSNCode: (product as any).HSNCode || '',
+      GSTRate: Number((product as any).GSTRate || 0),
+      PackUnitID: (product as any).PackUnitID || null,
+      PackSize: Number((product as any).PackSize || 1),
+      StockUnitID: (product as any).StockUnitID || null,
+      StockPack: Number((product as any).StockPack || 1),
+      CaseQty: Number((product as any).CaseQty || 1),
+      OrderOn: (product as any).OrderOn || 'Case',
+      OrderQty: Number((product as any).OrderQty || 1),
+      MinResQty: Number((product as any).MinResQty || 0),
+      PurchaseRate: Number((product as any).PurchaseRate || 0),
+      MRP: Number((product as any).MRP || 0),
+      MFMSId: (product as any).MFMSId || '',
       IsActive: product.IsActive,
       Remarks: product.Remarks || ''
     });
@@ -233,6 +282,37 @@ export class ProductsComponent implements OnInit {
       p.ProductName.toLowerCase().includes(term) ||
       p.Category.toLowerCase().includes(term)
     );
+  }
+
+  onTitlePick(titleId: number | null): void {
+    this.productForm.patchValue({ TitleID: titleId });
+    const t = this.titles.find(x => x.TitleID === titleId);
+    if (t) {
+      this.productForm.patchValue({
+        GroupID: t.GroupID || this.productForm.value.GroupID,
+        Category: t.GroupName || this.productForm.value.Category,
+        HSNCode: t.HSNCode || this.productForm.value.HSNCode,
+        GSTRate: Number(t.GSTRate || this.productForm.value.GSTRate || 0)
+      });
+    }
+  }
+
+  onGroupPick(groupId: number | null): void {
+    const g = this.groups.find(x => x.GroupID === groupId);
+    this.productForm.patchValue({
+      GroupID: groupId,
+      Category: g ? g.GroupName : this.productForm.value.Category,
+      HSNCode: !this.productForm.value.HSNCode && g?.HSNCode ? g.HSNCode : this.productForm.value.HSNCode,
+      GSTRate: !this.productForm.value.GSTRate && g?.GSTRate ? Number(g.GSTRate) : this.productForm.value.GSTRate
+    });
+  }
+
+  onHsnPick(code: string | null): void {
+    const h = this.hsnList.find(x => x.HSNCode === code);
+    this.productForm.patchValue({
+      HSNCode: code || '',
+      GSTRate: h ? Number(h.GSTRate || 0) : this.productForm.value.GSTRate
+    });
   }
 
   onPrint(): void {
