@@ -19,7 +19,8 @@ class SalesQuotationModel {
                    f."TradeName" AS "FirmName",
                    b."Name" AS "BranchName",
                    fy."YearCode" AS "YearCode",
-                   (SELECT COUNT(*)::int FROM "SalesQuotationItems" i WHERE i."QuotationID" = q."QuotationID") AS "ItemCount"
+                   (SELECT COUNT(*)::int FROM "SalesQuotationItems" i WHERE i."QuotationID" = q."QuotationID") AS "ItemCount",
+                   (SELECT COALESCE(SUM(i."FreeQty"), 0) FROM "SalesQuotationItems" i WHERE i."QuotationID" = q."QuotationID") AS "TotalFreeQty"
             FROM "SalesQuotations" q
             INNER JOIN "AccountInfo" ai ON q."CustomerAccountID" = ai."AccountID"
             LEFT JOIN "Firms" f ON q."FirmID" = f."FirmID"
@@ -76,6 +77,7 @@ class SalesQuotationModel {
                 COALESCE(i."MRP", 0) AS "MRP",
                 COALESCE(i."GodownName", 'Main Godown') AS "GodownName",
                 i."QuotedQty", i."QuotedQty" AS "PendingQty",
+                COALESCE(i."FreeQty", 0) AS "FreeQty",
                 i."Rate", i."DiscountPercent", i."TaxPercent"
             FROM "SalesQuotationItems" i
             INNER JOIN "SalesQuotations" q ON i."QuotationID" = q."QuotationID"
@@ -135,13 +137,13 @@ class SalesQuotationModel {
                 const taxPct = Number(it.TaxPercent || (erpLines[idx].SGSTPercent + erpLines[idx].CGSTPercent + erpLines[idx].IGSTPercent) || 0);
                 const iRes = await client.query(`
                     INSERT INTO "SalesQuotationItems" (
-                        "QuotationID", "LineNo", "ProductID", "UnitID", "QuotedQty",
+                        "QuotationID", "LineNo", "ProductID", "UnitID", "QuotedQty", "FreeQty",
                         "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
-                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
                     RETURNING "QuotationItemID"
                 `, [
                     qId, idx + 1, Number(it.ProductID), it.UnitID ? Number(it.UnitID) : null,
-                    qty, Number(it.Rate || 0), discPct, taxPct,
+                    qty, Math.max(0, Number(it.FreeQty || 0)), Number(it.Rate || 0), discPct, taxPct,
                     erpLines[idx].TaxAmount, erpLines[idx].LineTotal
                 ]);
                 await persistLineErp(client, 'SalesQuotationItems', 'QuotationItemID', iRes.rows[0].QuotationItemID, erpLines[idx]);

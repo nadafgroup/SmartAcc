@@ -237,16 +237,28 @@ function streamTradeDocPdf(res, firm, d, { title, docNoKey, dateKey, partyLabel,
     if (d.EWayBillNo) doc.text(`E-Way Bill No: ${d.EWayBillNo}`);
     doc.moveDown(0.5);
 
-    const fixed = 28 + 46 + 60 + 54 + 44 + 60 + 74;
-    const cols = [28, Math.max(100, width - fixed), 46, 60, 54, 44, 60, 74];
+    const fixed = isNonTrading ? (28 + 46 + 60 + 54 + 44 + 60 + 74) : (28 + 44 + 38 + 56 + 50 + 40 + 56 + 70);
+    const cols = isNonTrading
+        ? [28, Math.max(100, width - fixed), 46, 60, 54, 44, 60, 74]
+        : [28, Math.max(90, width - fixed), 44, 38, 56, 50, 40, 56, 70];
     const rows = (d.items || []).map((it, i) => {
         const desc = isNonTrading ? (it.Description || it.ExpenseAccountName || it.IncomeAccountName || '') : `${it.ProductName || ''}${it.BatchNo ? ' [Batch ' + it.BatchNo + ']' : ''}`;
         const taxPct = Number(it.TaxPercent || (Number(it.SGSTPercent || 0) + Number(it.CGSTPercent || 0) + Number(it.IGSTPercent || 0)));
-        return [i + 1, desc, Number(it[qtyKey] ?? it.Quantity ?? 0), fmtAmt(it.Rate), fmtAmt(it.DiscountAmount || 0), `${taxPct}%`, fmtAmt(it.TaxAmount || 0), fmtAmt(it.LineTotal || 0)];
+        if (isNonTrading) {
+            return [i + 1, desc, Number(it[qtyKey] ?? it.Quantity ?? 0), fmtAmt(it.Rate), fmtAmt(it.DiscountAmount || 0), `${taxPct}%`, fmtAmt(it.TaxAmount || 0), fmtAmt(it.LineTotal || 0)];
+        }
+        return [i + 1, desc, Number(it[qtyKey] ?? it.Quantity ?? 0), Number(it.FreeQty || 0) || '-', fmtAmt(it.Rate), fmtAmt(it.DiscountAmount || 0), `${taxPct}%`, fmtAmt(it.TaxAmount || 0), fmtAmt(it.LineTotal || 0)];
     });
-    drawTable(doc, ['#', 'Description / Product', 'Qty', 'Rate', 'Disc.', 'GST%', 'Tax', 'Amount'], rows, cols,
-        ['center', 'left', 'right', 'right', 'right', 'right', 'right', 'right'],
-        ['', 'Net Bill Amount', '', '', '', '', fmtAmt(d.TaxAmount), `Rs. ${fmtAmt(d.NetAmount)}`]);
+    const headers = isNonTrading
+        ? ['#', 'Description / Product', 'Qty', 'Rate', 'Disc.', 'GST%', 'Tax', 'Amount']
+        : ['#', 'Description / Product', 'Qty', 'Free', 'Rate', 'Disc.', 'GST%', 'Tax', 'Amount'];
+    const aligns = isNonTrading
+        ? ['center', 'left', 'right', 'right', 'right', 'right', 'right', 'right']
+        : ['center', 'left', 'right', 'right', 'right', 'right', 'right', 'right', 'right'];
+    const totals = isNonTrading
+        ? ['', 'Net Bill Amount', '', '', '', '', fmtAmt(d.TaxAmount), `Rs. ${fmtAmt(d.NetAmount)}`]
+        : ['', 'Net Bill Amount', '', '', '', '', '', fmtAmt(d.TaxAmount), `Rs. ${fmtAmt(d.NetAmount)}`];
+    drawTable(doc, headers, rows, cols, aligns, totals);
     doc.moveDown(0.6);
     doc.font('Helvetica').fontSize(8).fillColor(NAVY)
         .text(`Taxable: Rs. ${fmtAmt(d.SubTotal)}   |   SGST: Rs. ${fmtAmt(d.SGSTAmount)}   |   CGST: Rs. ${fmtAmt(d.CGSTAmount)}   |   IGST: Rs. ${fmtAmt(d.IGSTAmount)}   |   Round Off: Rs. ${fmtAmt(d.RoundOff)}`);

@@ -89,6 +89,7 @@ export class SalesQuotationComponent implements OnInit {
     { key: 'QuotationDate', label: 'Date', type: 'date', width: '105px' },
     { key: 'CustomerName', label: 'Customer', width: '215px' },
     { key: 'ItemCount', label: 'Items', width: '65px' },
+    { key: 'TotalFreeQty', label: 'Free Qty', width: '80px' },
     { key: 'SubTotal', label: 'Taxable (₹)', type: 'currency', width: '115px' },
     { key: 'TaxAmount', label: 'GST (₹)', type: 'currency', width: '100px' },
     { key: 'NetAmount', label: 'Quote Amt (₹)', type: 'currency', width: '125px' },

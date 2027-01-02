@@ -38,6 +38,7 @@ function calcItems(items, qtyKey = 'Quantity') {
             MfgDate: it.MfgDate || null,
             ExpiryDate: it.ExpiryDate || null,
             Qty: qty,
+            FreeQty: Math.max(0, Number(it.FreeQty || 0)),
             Rate: rate,
             DiscountPercent: discPct,
             TaxPercent: taxPct,
@@ -95,6 +96,7 @@ class SalesCycleModel {
                    b."Name" AS "BranchName",
                    fy."YearCode" AS "YearCode",
                    (SELECT COUNT(*) FROM "SalesOrderItems" i WHERE i."SOID" = so."SOID") AS "ItemCount",
+                   (SELECT COALESCE(SUM(i."FreeQty"), 0) FROM "SalesOrderItems" i WHERE i."SOID" = so."SOID") AS "TotalFreeQty",
                    (SELECT COALESCE(SUM(GREATEST(0, i."OrderedQty" - i."DeliveredQty" - i."BilledQty")), 0)
                     FROM "SalesOrderItems" i WHERE i."SOID" = so."SOID") AS "PendingQty"
             FROM "SalesOrders" so
@@ -146,6 +148,7 @@ class SalesCycleModel {
                 COALESCE(i."MRP", 0) AS "MRP",
                 COALESCE(i."GodownName", 'Main Godown') AS "GodownName",
                 i."OrderedQty", i."DeliveredQty", i."BilledQty",
+                COALESCE(i."FreeQty", 0) AS "FreeQty",
                 GREATEST(0, i."OrderedQty" - i."DeliveredQty" - i."BilledQty") AS "PendingQty",
                 i."Rate", i."DiscountPercent", i."TaxPercent"
             FROM "SalesOrderItems" i
@@ -194,10 +197,10 @@ class SalesCycleModel {
                 const item = normalized[idx];
                 const iRes = await client.query(`
                     INSERT INTO "SalesOrderItems" (
-                        "SOID", "LineNo", "ProductID", "UnitID", "OrderedQty",
+                        "SOID", "LineNo", "ProductID", "UnitID", "OrderedQty", "FreeQty",
                         "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
-                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING "SOItemID"
-                `, [soId, item.LineNo, item.ProductID, item.UnitID, item.Qty, item.Rate, item.DiscountPercent, item.TaxPercent, erpLines[idx].TaxAmount, erpLines[idx].LineTotal]);
+                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING "SOItemID"
+                `, [soId, item.LineNo, item.ProductID, item.UnitID, item.Qty, item.FreeQty, item.Rate, item.DiscountPercent, item.TaxPercent, erpLines[idx].TaxAmount, erpLines[idx].LineTotal]);
                 await persistLineErp(client, 'SalesOrderItems', 'SOItemID', iRes.rows[0].SOItemID, erpLines[idx]);
             }
             await client.query('COMMIT');
@@ -237,6 +240,7 @@ class SalesCycleModel {
                    b."Name" AS "BranchName",
                    fy."YearCode" AS "YearCode",
                    (SELECT COUNT(*) FROM "DeliveryChallanItems" i WHERE i."ChallanID" = dc."ChallanID") AS "ItemCount",
+                   (SELECT COALESCE(SUM(i."FreeQty"), 0) FROM "DeliveryChallanItems" i WHERE i."ChallanID" = dc."ChallanID") AS "TotalFreeQty",
                    (SELECT COALESCE(SUM(GREATEST(0, i."DeliveredQty" - i."InvoicedQty")), 0)
                     FROM "DeliveryChallanItems" i WHERE i."ChallanID" = dc."ChallanID") AS "PendingInvoiceQty"
             FROM "DeliveryChallans" dc
@@ -289,6 +293,7 @@ class SalesCycleModel {
                 COALESCE(i."GodownName", 'Main Godown') AS "GodownName",
                 i."BatchNo", i."MfgDate", i."ExpiryDate",
                 i."DeliveredQty", i."InvoicedQty",
+                COALESCE(i."FreeQty", 0) AS "FreeQty",
                 GREATEST(0, i."DeliveredQty" - i."InvoicedQty") AS "PendingQty",
                 i."Rate", i."DiscountPercent", i."TaxPercent"
             FROM "DeliveryChallanItems" i
@@ -344,24 +349,25 @@ class SalesCycleModel {
                     INSERT INTO "DeliveryChallanItems" (
                         "ChallanID", "LineNo", "ProductID", "UnitID",
                         "SourceSOID", "SourceSOItemID", "BatchNo", "MfgDate", "ExpiryDate",
-                        "DeliveredQty", "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
+                        "DeliveredQty", "FreeQty", "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
                     )
-                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
                     RETURNING "ChallanItemID"
                 `, [
                     challanId, item.LineNo, item.ProductID, item.UnitID,
                     item.SourceSOID, item.SourceSOItemID, item.BatchNo, item.MfgDate, item.ExpiryDate,
-                    item.Qty, item.Rate, item.DiscountPercent, item.TaxPercent, erpLines[idx].TaxAmount, erpLines[idx].LineTotal
+                    item.Qty, item.FreeQty, item.Rate, item.DiscountPercent, item.TaxPercent, erpLines[idx].TaxAmount, erpLines[idx].LineTotal
                 ]);
                 await persistLineErp(client, 'DeliveryChallanItems', 'ChallanItemID', iRes.rows[0].ChallanItemID, erpLines[idx]);
 
-                // Reduce overall trading stock & batch stock on dispatch
+                // Reduce overall trading stock & batch stock on dispatch including FreeQty
+                const totalDcQty = item.Qty + item.FreeQty;
                 await client.query(`
                     UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2
-                `, [Math.round(item.Qty), item.ProductID]);
+                `, [Math.round(totalDcQty), item.ProductID]);
                 await adjustBatchStock(client, {
                     ProductID: item.ProductID, BatchNo: item.BatchNo, MfgDate: item.MfgDate,
-                    ExpiryDate: item.ExpiryDate, UnitID: item.UnitID, Rate: item.Rate, QtyDelta: -item.Qty
+                    ExpiryDate: item.ExpiryDate, UnitID: item.UnitID, Rate: item.Rate, QtyDelta: -totalDcQty
                 });
 
                 if (item.SourceSOItemID) {
@@ -386,7 +392,7 @@ class SalesCycleModel {
             await client.query('BEGIN');
             const items = await client.query(`
                 SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate",
-                       "DeliveredQty", "InvoicedQty", "SourceSOItemID"
+                       "DeliveredQty", "FreeQty", "InvoicedQty", "SourceSOItemID"
                 FROM "DeliveryChallanItems" WHERE "ChallanID" = $1
             `, [id]);
             if (items.rows.length === 0) { await client.query('ROLLBACK'); return false; }
@@ -395,10 +401,11 @@ class SalesCycleModel {
             }
             const touchedSOs = new Set();
             for (const it of items.rows) {
-                await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(it.DeliveredQty), it.ProductID]);
+                const totalDcQty = Number(it.DeliveredQty || 0) + Number(it.FreeQty || 0);
+                await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(totalDcQty), it.ProductID]);
                 await adjustBatchStock(client, {
                     ProductID: it.ProductID, BatchNo: it.BatchNo, MfgDate: it.MfgDate,
-                    ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: Number(it.DeliveredQty)
+                    ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: totalDcQty
                 });
                 if (it.SourceSOItemID) {
                     const soUp = await client.query(`
@@ -436,7 +443,8 @@ class SalesCycleModel {
                    f."TradeName" AS "FirmName",
                    b."Name" AS "BranchName",
                    fy."YearCode" AS "YearCode",
-                   (SELECT COUNT(*) FROM "SalesInvoiceItems" i WHERE i."SaleID" = s."SaleID") AS "ItemCount"
+                   (SELECT COUNT(*) FROM "SalesInvoiceItems" i WHERE i."SaleID" = s."SaleID") AS "ItemCount",
+                   (SELECT COALESCE(SUM(i."FreeQty"), 0) FROM "SalesInvoiceItems" i WHERE i."SaleID" = s."SaleID") AS "TotalFreeQty"
             FROM "SalesInvoices" s
             INNER JOIN "AccountInfo" ai ON s."CustomerAccountID" = ai."AccountID"
             LEFT JOIN "Firms" f ON s."FirmID" = f."FirmID"
@@ -511,15 +519,15 @@ class SalesCycleModel {
                         "SaleID", "LineNo", "ProductID", "UnitID",
                         "SourceSOID", "SourceSOItemID", "SourceChallanID", "SourceChallanItemID",
                         "BatchNo", "MfgDate", "ExpiryDate",
-                        "Quantity", "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
+                        "Quantity", "FreeQty", "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
                     )
-                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
                     RETURNING "SaleItemID"
                 `, [
                     saleId, item.LineNo, item.ProductID, item.UnitID,
                     item.SourceSOID, item.SourceSOItemID, item.SourceChallanID, item.SourceChallanItemID,
                     item.BatchNo, item.MfgDate, item.ExpiryDate,
-                    item.Qty, item.Rate, item.DiscountPercent, item.TaxPercent, erpLines[idx].TaxAmount, erpLines[idx].LineTotal
+                    item.Qty, item.FreeQty, item.Rate, item.DiscountPercent, item.TaxPercent, erpLines[idx].TaxAmount, erpLines[idx].LineTotal
                 ]);
                 await persistLineErp(client, 'SalesInvoiceItems', 'SaleItemID', iRes.rows[0].SaleItemID, erpLines[idx]);
 
@@ -531,10 +539,11 @@ class SalesCycleModel {
                     `, [item.Qty, item.SourceChallanItemID]);
                     if (dcUp.rows[0]?.ChallanID) touchedDCs.add(dcUp.rows[0].ChallanID);
                 } else {
-                    await client.query(`UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2`, [Math.round(item.Qty), item.ProductID]);
+                    const totalSaleQty = item.Qty + item.FreeQty;
+                    await client.query(`UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2`, [Math.round(totalSaleQty), item.ProductID]);
                     await adjustBatchStock(client, {
                         ProductID: item.ProductID, BatchNo: item.BatchNo, MfgDate: item.MfgDate,
-                        ExpiryDate: item.ExpiryDate, UnitID: item.UnitID, Rate: item.Rate, QtyDelta: -item.Qty
+                        ExpiryDate: item.ExpiryDate, UnitID: item.UnitID, Rate: item.Rate, QtyDelta: -totalSaleQty
                     });
                     if (item.SourceSOItemID) {
                         const soUp = await client.query(`
@@ -589,7 +598,7 @@ class SalesCycleModel {
 
             const items = await client.query(`
                 SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate",
-                       "Quantity", "SourceSOItemID", "SourceChallanItemID"
+                       "Quantity", "FreeQty", "SourceSOItemID", "SourceChallanItemID"
                 FROM "SalesInvoiceItems" WHERE "SaleID" = $1
             `, [id]);
             const touchedSOs = new Set();
@@ -603,10 +612,11 @@ class SalesCycleModel {
                     `, [it.Quantity, it.SourceChallanItemID]);
                     if (dcUp.rows[0]?.ChallanID) touchedDCs.add(dcUp.rows[0].ChallanID);
                 } else {
-                    await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(it.Quantity), it.ProductID]);
+                    const totalSaleQty = Number(it.Quantity || 0) + Number(it.FreeQty || 0);
+                    await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(totalSaleQty), it.ProductID]);
                     await adjustBatchStock(client, {
                         ProductID: it.ProductID, BatchNo: it.BatchNo, MfgDate: it.MfgDate,
-                        ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: Number(it.Quantity)
+                        ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: totalSaleQty
                     });
                     if (it.SourceSOItemID) {
                         const soUp = await client.query(`
@@ -649,7 +659,8 @@ class SalesCycleModel {
                    f."TradeName" AS "FirmName",
                    b."Name" AS "BranchName",
                    fy."YearCode" AS "YearCode",
-                   (SELECT COUNT(*) FROM "SalesReturnItems" i WHERE i."ReturnID" = r."ReturnID") AS "ItemCount"
+                   (SELECT COUNT(*) FROM "SalesReturnItems" i WHERE i."ReturnID" = r."ReturnID") AS "ItemCount",
+                   (SELECT COALESCE(SUM(i."FreeQty"), 0) FROM "SalesReturnItems" i WHERE i."ReturnID" = r."ReturnID") AS "TotalFreeQty"
             FROM "SalesReturns" r
             INNER JOIN "AccountInfo" ai ON r."CustomerAccountID" = ai."AccountID"
             LEFT JOIN "Firms" f ON r."FirmID" = f."FirmID"
@@ -719,19 +730,20 @@ class SalesCycleModel {
                     INSERT INTO "SalesReturnItems" (
                         "ReturnID", "LineNo", "ProductID", "UnitID", "SourceSaleItemID",
                         "BatchNo", "MfgDate", "ExpiryDate",
-                        "ReturnQty", "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
-                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+                        "ReturnQty", "FreeQty", "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
+                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
                     RETURNING "ReturnItemID"
                 `, [
                     returnId, item.LineNo, item.ProductID, item.UnitID, item.SourceSaleItemID,
                     item.BatchNo, item.MfgDate, item.ExpiryDate,
-                    item.Qty, item.Rate, item.DiscountPercent, item.TaxPercent, erpLines[idx].TaxAmount, erpLines[idx].LineTotal
+                    item.Qty, item.FreeQty, item.Rate, item.DiscountPercent, item.TaxPercent, erpLines[idx].TaxAmount, erpLines[idx].LineTotal
                 ]);
                 await persistLineErp(client, 'SalesReturnItems', 'ReturnItemID', iRes.rows[0].ReturnItemID, erpLines[idx]);
-                await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(item.Qty), item.ProductID]);
+                const totalRetQty = item.Qty + item.FreeQty;
+                await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(totalRetQty), item.ProductID]);
                 await adjustBatchStock(client, {
                     ProductID: item.ProductID, BatchNo: item.BatchNo, MfgDate: item.MfgDate,
-                    ExpiryDate: item.ExpiryDate, UnitID: item.UnitID, Rate: item.Rate, QtyDelta: item.Qty
+                    ExpiryDate: item.ExpiryDate, UnitID: item.UnitID, Rate: item.Rate, QtyDelta: totalRetQty
                 });
             }
 
@@ -773,12 +785,13 @@ class SalesCycleModel {
             await client.query('BEGIN');
             const hRes = await client.query(`SELECT "VoucherID" FROM "SalesReturns" WHERE "ReturnID" = $1`, [id]);
             if (hRes.rows.length === 0) { await client.query('ROLLBACK'); return false; }
-            const items = await client.query(`SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate", "ReturnQty" FROM "SalesReturnItems" WHERE "ReturnID" = $1`, [id]);
+            const items = await client.query(`SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate", "ReturnQty", "FreeQty" FROM "SalesReturnItems" WHERE "ReturnID" = $1`, [id]);
             for (const it of items.rows) {
-                await client.query(`UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2`, [Math.round(it.ReturnQty), it.ProductID]);
+                const totalRetQty = Number(it.ReturnQty || 0) + Number(it.FreeQty || 0);
+                await client.query(`UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2`, [Math.round(totalRetQty), it.ProductID]);
                 await adjustBatchStock(client, {
                     ProductID: it.ProductID, BatchNo: it.BatchNo, MfgDate: it.MfgDate,
-                    ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: -Number(it.ReturnQty)
+                    ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: -totalRetQty
                 });
             }
             await deleteCharges(client, 'SalesReturn', id);

@@ -89,6 +89,7 @@ export class PurchaseOrderComponent implements OnInit {
     { key: 'PODate', label: 'PO Date', type: 'date', width: '105px' },
     { key: 'SupplierName', label: 'Supplier', width: '210px' },
     { key: 'ItemCount', label: 'Items', width: '65px' },
+    { key: 'TotalFreeQty', label: 'Free Qty', width: '80px' },
     { key: 'PendingQty', label: 'Pending Qty', width: '100px' },
     { key: 'SubTotal', label: 'Taxable (₹)', type: 'currency', width: '115px' },
     { key: 'TaxAmount', label: 'GST (₹)', type: 'currency', width: '100px' },

@@ -125,8 +125,9 @@ interface PendingDoc {
                   <th class="col-chk">Select</th>
                   <th>Product</th>
                   <th *ngIf="showBatch" style="width: 120px;">Batch / Exp</th>
-                  <th class="text-end" style="width: 95px;">Qty</th>
-                  <th class="text-end" style="width: 75px;">Cases</th>
+                  <th class="text-end" style="width: 85px;">Qty</th>
+                  <th class="text-end" style="width: 65px;">Free</th>
+                  <th class="text-end" style="width: 68px;">Cases</th>
                 </tr>
               </thead>
               <tbody>
@@ -141,10 +142,11 @@ interface PendingDoc {
                     {{ it.BatchNo || '-' }}{{ it.ExpiryDate ? ' · ' + formatDate(it.ExpiryDate) : '' }}
                   </td>
                   <td class="text-end">{{ formatQty(it.PendingQty) }}</td>
+                  <td class="text-end">{{ formatQty(it.FreeQty || 0) }}</td>
                   <td class="text-end">{{ it.Cases || 0 }}</td>
                 </tr>
                 <tr *ngIf="visibleItems.length === 0">
-                  <td [attr.colspan]="showBatch ? 5 : 4" class="prm-empty">Select an order above to view pending items.</td>
+                  <td [attr.colspan]="showBatch ? 6 : 5" class="prm-empty">Select an order above to view pending items.</td>
                 </tr>
               </tbody>
             </table>
@@ -196,8 +198,9 @@ interface PendingDoc {
                   <th class="col-chk">Select</th>
                   <th>Product</th>
                   <th *ngIf="showBatch" style="width: 120px;">Batch / Exp</th>
-                  <th class="text-end" style="width: 95px;">Qty</th>
-                  <th class="text-end" style="width: 75px;">Cases</th>
+                  <th class="text-end" style="width: 85px;">Qty</th>
+                  <th class="text-end" style="width: 65px;">Free</th>
+                  <th class="text-end" style="width: 68px;">Cases</th>
                 </tr>
               </thead>
               <tbody>
@@ -212,10 +215,11 @@ interface PendingDoc {
                     {{ it.BatchNo || '-' }}{{ it.ExpiryDate ? ' · ' + formatDate(it.ExpiryDate) : '' }}
                   </td>
                   <td class="text-end">{{ formatQty(it.PendingQty) }}</td>
+                  <td class="text-end">{{ formatQty(it.FreeQty || 0) }}</td>
                   <td class="text-end">{{ it.Cases || 0 }}</td>
                 </tr>
                 <tr *ngIf="visibleItems.length === 0">
-                  <td [attr.colspan]="showBatch ? 5 : 4" class="prm-empty">Select an order above to view pending items.</td>
+                  <td [attr.colspan]="showBatch ? 6 : 5" class="prm-empty">Select an order above to view pending items.</td>
                 </tr>
               </tbody>
             </table>

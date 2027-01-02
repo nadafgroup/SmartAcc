@@ -25,7 +25,8 @@ class PurchaseInvoiceModel {
                    f."TradeName" AS "FirmName",
                    b."Name" AS "BranchName",
                    fy."YearCode" AS "YearCode",
-                   (SELECT COUNT(*) FROM "PurchaseInvoiceItems" pi WHERE pi."PurchaseID" = p."PurchaseID") AS "ItemCount"
+                   (SELECT COUNT(*) FROM "PurchaseInvoiceItems" pi WHERE pi."PurchaseID" = p."PurchaseID") AS "ItemCount",
+                   (SELECT COALESCE(SUM(pi."FreeQty"), 0) FROM "PurchaseInvoiceItems" pi WHERE pi."PurchaseID" = p."PurchaseID") AS "TotalFreeQty"
             FROM "PurchaseInvoices" p
             INNER JOIN "AccountInfo" ai ON p."SupplierAccountID" = ai."AccountID"
             LEFT JOIN "Firms" f ON p."FirmID" = f."FirmID"
@@ -82,6 +83,7 @@ class PurchaseInvoiceModel {
                 MfgDate: it.MfgDate || null,
                 ExpiryDate: it.ExpiryDate || null,
                 Quantity: qty,
+                FreeQty: Math.max(0, Number(it.FreeQty || 0)),
                 Rate: Number(it.Rate || 0),
                 DiscountPercent: Number(it.DiscPer === 'Pct' ? (it.DiscRate ?? it.DiscountPercent ?? 0) : (it.DiscountPercent || 0)),
                 TaxPercent: Number(it.TaxPercent || (erp.SGSTPercent + erp.CGSTPercent + erp.IGSTPercent) || 0),
@@ -125,15 +127,15 @@ class PurchaseInvoiceModel {
             for (const item of normalized) {
                 const iRes = await client.query(`
                     INSERT INTO "PurchaseInvoiceItems" (
-                        "PurchaseID", "LineNo", "ProductID", "UnitID", "Quantity", "Rate",
+                        "PurchaseID", "LineNo", "ProductID", "UnitID", "Quantity", "FreeQty", "Rate",
                         "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal",
                         "SourcePOID", "SourcePOItemID", "SourceInwardID", "SourceInwardItemID",
                         "BatchNo", "MfgDate", "ExpiryDate"
                     )
-                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
                     RETURNING "ItemID"
                 `, [
-                    purchaseId, item.LineNo, item.ProductID, item.UnitID, item.Quantity, item.Rate,
+                    purchaseId, item.LineNo, item.ProductID, item.UnitID, item.Quantity, item.FreeQty, item.Rate,
                     item.DiscountPercent, item.TaxPercent, item.erp.TaxAmount, item.erp.LineTotal,
                     item.SourcePOID, item.SourcePOItemID, item.SourceInwardID, item.SourceInwardItemID,
                     item.BatchNo, item.MfgDate, item.ExpiryDate
@@ -147,10 +149,11 @@ class PurchaseInvoiceModel {
                     `, [item.Quantity, item.SourceInwardItemID]);
                     if (inwUp.rows[0]?.InwardID) touchedInwards.add(inwUp.rows[0].InwardID);
                 } else {
-                    await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(item.Quantity), item.ProductID]);
+                    const totalPhysical = item.Quantity + item.FreeQty;
+                    await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(totalPhysical), item.ProductID]);
                     await adjustBatchStock(client, {
                         ProductID: item.ProductID, BatchNo: item.BatchNo, MfgDate: item.MfgDate,
-                        ExpiryDate: item.ExpiryDate, UnitID: item.UnitID, Rate: item.Rate, QtyDelta: item.Quantity
+                        ExpiryDate: item.ExpiryDate, UnitID: item.UnitID, Rate: item.Rate, QtyDelta: totalPhysical
                     });
                     if (item.SourcePOItemID) {
                         const poUp = await client.query(`
@@ -209,7 +212,7 @@ class PurchaseInvoiceModel {
 
             const items = await client.query(`
                 SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate",
-                       "Quantity", "SourcePOItemID", "SourceInwardItemID"
+                       "Quantity", "FreeQty", "SourcePOItemID", "SourceInwardItemID"
                 FROM "PurchaseInvoiceItems" WHERE "PurchaseID" = $1
             `, [id]);
             const touchedPOs = new Set();
@@ -223,10 +226,11 @@ class PurchaseInvoiceModel {
                     `, [it.Quantity, it.SourceInwardItemID]);
                     if (inwUp.rows[0]?.InwardID) touchedInwards.add(inwUp.rows[0].InwardID);
                 } else {
-                    await client.query(`UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2`, [Math.round(it.Quantity), it.ProductID]);
+                    const totalPhysical = Number(it.Quantity || 0) + Number(it.FreeQty || 0);
+                    await client.query(`UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2`, [Math.round(totalPhysical), it.ProductID]);
                     await adjustBatchStock(client, {
                         ProductID: it.ProductID, BatchNo: it.BatchNo, MfgDate: it.MfgDate,
-                        ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: -Number(it.Quantity)
+                        ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: -totalPhysical
                     });
                     if (it.SourcePOItemID) {
                         const poUp = await client.query(`

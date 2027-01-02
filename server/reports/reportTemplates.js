@@ -290,6 +290,7 @@ function buildTradeDocHtml(firm, doc, { title, docNoKey, dateKey, partyLabel, pa
     const charges = doc.charges || [];
     const itemRows = items.map((it, idx) => {
         const qty = Number(it[qtyKey] ?? it.Quantity ?? 0);
+        const freeQty = Number(it.FreeQty || 0);
         const desc = isNonTrading
             ? `${esc(it.Description || it.ExpenseAccountName || it.IncomeAccountName || '')}${it.HSNSAC ? ` <span class="muted">[SAC: ${esc(it.HSNSAC)}]</span>` : ''}`
             : `<strong>${esc(it.ProductName || '')}</strong>${it.BatchNo ? `<div class="muted" style="font-size:9px">Batch: ${esc(it.BatchNo)}${it.ExpiryDate ? ' | Exp: ' + fmtDate(it.ExpiryDate) : ''}</div>` : ''}`;
@@ -299,6 +300,7 @@ function buildTradeDocHtml(firm, doc, { title, docNoKey, dateKey, partyLabel, pa
             <td class="c">${idx + 1}</td>
             <td>${desc}</td>
             <td class="r">${qty}</td>
+            ${isNonTrading ? '' : `<td class="r">${freeQty || '-'}</td>`}
             <td class="r">${fmtAmt(it.Rate)}</td>
             <td class="r">${fmtAmt(it.DiscountAmount || 0)}</td>
             <td class="r">${taxPct}%</td>
@@ -309,7 +311,7 @@ function buildTradeDocHtml(firm, doc, { title, docNoKey, dateKey, partyLabel, pa
 
     const chargeRows = charges.map(c => `
       <tr>
-        <td colspan="6" class="r muted">${esc(c.ChargeName)} (Taxable ₹${fmtAmt(c.TaxableAmount)})</td>
+        <td colspan="${isNonTrading ? 6 : 7}" class="r muted">${esc(c.ChargeName)} (Taxable ₹${fmtAmt(c.TaxableAmount)})</td>
         <td class="r">${fmtAmt(Number(c.SGSTAmount || 0) + Number(c.CGSTAmount || 0) + Number(c.IGSTAmount || 0))}</td>
         <td class="r b">${fmtAmt(c.TotalAmount)}</td>
       </tr>
@@ -348,6 +350,7 @@ function buildTradeDocHtml(firm, doc, { title, docNoKey, dateKey, partyLabel, pa
             <th class="c" style="width:32px">#</th>
             <th>Description / Product</th>
             <th class="r" style="width:55px">Qty</th>
+            ${isNonTrading ? '' : '<th class="r" style="width:48px">Free</th>'}
             <th class="r" style="width:78px">Rate</th>
             <th class="r" style="width:72px">Disc.</th>
             <th class="r" style="width:52px">GST%</th>

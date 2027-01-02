@@ -25,6 +25,7 @@ export interface ErpLineItem {
   SourceSaleItemID?: number | null;
   Cases: number;
   Qty: number;
+  FreeQty: number;
   Rate: number;
   MRP: number;
   GodownName: string;
@@ -237,7 +238,7 @@ export class ErpTradeFormComponent implements OnInit, OnChanges {
     const defGodown = this.godowns.find(g => g.IsDefault)?.GodownName || 'Main Godown';
     const next: ErpLineItem = {
       ProductID: '', ExpenseAccountID: '', IncomeAccountID: '', Description: '', HSNSAC: '',
-      UnitID: '', Cases: 0, Qty: 1, Rate: 0, MRP: 0, GodownName: defGodown,
+      UnitID: '', Cases: 0, Qty: 1, FreeQty: 0, Rate: 0, MRP: 0, GodownName: defGodown,
       BatchNo: '', MfgDate: '', ExpiryDate: '',
       DiscPer: 'Pct', DiscRate: 0, SpecialDiscount: 0,
       TaxPercent: 18, SGSTPercent: this.isLocal ? 9 : 0, CGSTPercent: this.isLocal ? 9 : 0, IGSTPercent: this.isLocal ? 0 : 18,
@@ -313,6 +314,7 @@ export class ErpTradeFormComponent implements OnInit, OnChanges {
 
   get totalCases(): number { return this.r2(this.items.reduce((s, it) => s + Number(it.Cases || 0), 0)); }
   get totalQty(): number { return this.r2(this.items.reduce((s, it) => s + Number(it.Qty || 0), 0)); }
+  get totalFreeQty(): number { return this.r2(this.items.reduce((s, it) => s + Number(it.FreeQty || 0), 0)); }
   get totalGross(): number { return this.r2(this.items.reduce((s, it) => s + this.lineGross(it), 0)); }
   get totalDiscount(): number { return this.r2(this.items.reduce((s, it) => s + this.lineDiscount(it), 0)); }
   get totalSpecialDisc(): number { return this.r2(this.items.reduce((s, it) => s + Number(it.SpecialDiscount || 0), 0)); }

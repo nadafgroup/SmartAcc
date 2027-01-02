@@ -195,6 +195,7 @@
               <th style="width:85px" class="text-end">Rate</th>
               <th *ngIf="!isNonTrading" style="width:65px" class="text-end">Cases</th>
               <th style="width:74px" class="text-end">Qty</th>
+              <th *ngIf="!isNonTrading" style="width:74px" class="text-end">Free Qty</th>
               <th style="width:98px" class="text-end">Amount</th>
               <th *ngIf="!isNonTrading" style="width:82px" class="text-end">MRP</th>
               <th *ngIf="!isNonTrading" style="width:95px">Ref No.</th>
@@ -227,6 +228,7 @@
               <td><input type="number" class="text-end" [(ngModel)]="it.Rate" step="0.01" [readonly]="viewOnly" /></td>
               <td *ngIf="!isNonTrading"><input type="number" class="text-end" [(ngModel)]="it.Cases" step="1" min="0" [readonly]="viewOnly" /></td>
               <td><input type="number" class="text-end" [(ngModel)]="it.Qty" min="1" [readonly]="viewOnly" /></td>
+              <td *ngIf="!isNonTrading"><input type="number" class="text-end" [(ngModel)]="it.FreeQty" min="0" step="0.001" [readonly]="viewOnly" /></td>
               <td class="text-end amt-cell">{{ lineGross(it) | number:'1.2-2' }}</td>
               <td *ngIf="!isNonTrading"><input type="number" class="text-end" [(ngModel)]="it.MRP" step="0.01" [readonly]="viewOnly" /></td>
               <td *ngIf="!isNonTrading" class="small text-muted">{{ it.RefLabel || '' }}</td>
@@ -242,6 +244,7 @@
               <td [attr.colspan]="isNonTrading ? 4 : 3" class="text-end">Total</td>
               <td *ngIf="!isNonTrading" class="text-end">{{ totalCases | number:'1.0-2' }}</td>
               <td class="text-end">{{ totalQty | number:'1.0-2' }}</td>
+              <td *ngIf="!isNonTrading" class="text-end">{{ totalFreeQty | number:'1.0-2' }}</td>
               <td class="text-end">{{ totalGross | number:'1.2-2' }}</td>
               <td [attr.colspan]="isNonTrading ? (viewOnly ? 0 : 1) : (viewOnly ? 2 : 3)"></td>
             </tr>
@@ -272,11 +275,11 @@
                     <option *ngIf="!godowns.length" value="Main Godown">Main Godown</option>
                   </select>
                 </td>
-                <td class="text-end amt-cell">{{ si.Qty }}</td>
+                <td class="text-end amt-cell">{{ si.Qty }}<span *ngIf="si.FreeQty > 0" class="text-success small"> +{{ si.FreeQty }}F</span></td>
               </tr>
             </tbody>
             <tfoot>
-              <tr class="tot-row"><td>Total</td><td class="text-end">{{ si.Qty }}</td></tr>
+              <tr class="tot-row"><td>Total</td><td class="text-end">{{ si.Qty + (si.FreeQty || 0) }}</td></tr>
             </tfoot>
           </table>
         </div>

@@ -40,7 +40,7 @@ export function emptyErpHeader(extra: any = {}): any {
 export function emptyErpLine(godown = 'Main Godown'): ErpLineItem {
   return {
     ProductID: '', ExpenseAccountID: '', IncomeAccountID: '', Description: '', HSNSAC: '',
-    UnitID: '', Cases: 0, Qty: 1, Rate: 0, MRP: 0, GodownName: godown,
+    UnitID: '', Cases: 0, Qty: 1, FreeQty: 0, Rate: 0, MRP: 0, GodownName: godown,
     BatchNo: '', MfgDate: '', ExpiryDate: '',
     DiscPer: 'Pct', DiscRate: 0, SpecialDiscount: 0,
     TaxPercent: 18, SGSTPercent: 9, CGSTPercent: 9, IGSTPercent: 0,
@@ -113,6 +113,7 @@ export function mapLineFromApi(it: any, qtyKey = 'Quantity'): ErpLineItem {
     SourceSaleItemID: it.SourceSaleItemID || null,
     Cases: Number(it.Cases || 0),
     Qty: Number(it[qtyKey] ?? it.Quantity ?? it.OrderedQty ?? it.ReceivedQty ?? it.DeliveredQty ?? it.ReturnQty ?? 1),
+    FreeQty: Number(it.FreeQty || 0),
     Rate: Number(it.Rate || 0),
     MRP: Number(it.MRP || 0),
     GodownName: it.GodownName || 'Main Godown',
@@ -178,6 +179,7 @@ export function buildErpPayload(header: any, items: ErpLineItem[], charges: ErpC
       ...it,
       [qtyKey]: it.Qty,
       Quantity: it.Qty,
+      FreeQty: Math.max(0, Number(it.FreeQty || 0)),
       DiscountPercent: it.DiscPer === 'Pct' ? it.DiscRate : 0
     }))
   };

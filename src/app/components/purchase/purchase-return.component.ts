@@ -130,6 +130,7 @@ export class PurchaseReturnComponent implements OnInit {
     { key: 'SupplierName', label: 'Supplier', width: '205px' },
     { key: 'SourceInvoiceNo', label: 'Ref Invoice', width: '125px' },
     { key: 'Reason', label: 'Reason', width: '155px' },
+    { key: 'TotalFreeQty', label: 'Free Qty', width: '80px' },
     { key: 'TaxAmount', label: 'GST (₹)', type: 'currency', width: '100px' },
     { key: 'NetAmount', label: 'DN Amt (₹)', type: 'currency', width: '120px' },
     { key: 'BranchName', label: 'Branch', width: '105px' },
