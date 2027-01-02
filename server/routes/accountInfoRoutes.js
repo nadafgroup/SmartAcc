@@ -4,7 +4,7 @@ const AccountInfoModel = require('../models/AccountInfoModel');
 
 router.get('/', async (req, res) => {
     try {
-        const accounts = await AccountInfoModel.getAll();
+        const accounts = await AccountInfoModel.getAll({ mgCodes: req.query.mgCodes });
         res.json({ success: true, data: accounts });
     } catch (err) {
         res.status(500).json({ success: false, message: err.message });

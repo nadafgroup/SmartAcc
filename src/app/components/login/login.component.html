@@ -192,32 +192,6 @@
         </button>
       </form>
 
-      <div class="demo-panel">
-        <span class="demo-label">Quick demo access</span>
-        <div class="demo-chips">
-          <button
-            type="button"
-            class="demo-chip"
-            (click)="fillDemoCredentials('admin', 'you@123')">
-            <div class="chip-top">
-              <span class="chip-role">Admin</span>
-              <span class="chip-hint">Full Access</span>
-            </div>
-            <span class="chip-creds">admin / you&#64;123</span>
-          </button>
-          <button
-            type="button"
-            class="demo-chip"
-            (click)="fillDemoCredentials('user', 'user123')">
-            <div class="chip-top">
-              <span class="chip-role chip-viewer">Viewer</span>
-              <span class="chip-hint">Read Only</span>
-            </div>
-            <span class="chip-creds">user / user123</span>
-          </button>
-        </div>
-      </div>
-
       <div class="security-note">
         <i class="bi bi-lock-fill"></i>
         <span>Protected by encrypted sessions &amp; automatic audit logging</span>

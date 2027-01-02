@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ReportService } from '../../services/report.service';
 import { FinancialYearService } from '../../services/financial-year.service';
+import { WorkspaceContextService } from '../../services/workspace-context.service';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -224,7 +225,8 @@ export class BalanceSheetReportComponent implements OnInit, OnDestroy {
     private reportService: ReportService,
     private fyService: FinancialYearService,
     private route: ActivatedRoute,
-    private router: Router
+    private router: Router,
+    private workspaceCtx: WorkspaceContextService
   ) {}
 
   ngOnInit(): void {
@@ -312,7 +314,7 @@ export class BalanceSheetReportComponent implements OnInit, OnDestroy {
   openStockSummary(): void { this.router.navigate(['/reports/stock-summary']); }
   openStockSummaryNewTab(ev: Event): void { ev.stopPropagation(); window.open('/reports/stock-summary', '_blank'); }
 
-  exportPdf(): void { window.open(`/api/print/balance-sheet/pdf?from=${this.from}&to=${this.to}`, '_blank'); }
-  exportExcel(): void { window.open(`/api/print/balance-sheet/excel?from=${this.from}&to=${this.to}`, '_blank'); }
+  exportPdf(): void { window.open(this.workspaceCtx.appendScopeParams(`/api/print/balance-sheet/pdf?from=${this.from}&to=${this.to}`), '_blank'); }
+  exportExcel(): void { window.open(this.workspaceCtx.appendScopeParams(`/api/print/balance-sheet/excel?from=${this.from}&to=${this.to}`), '_blank'); }
   print(): void { window.print(); }
 }

@@ -79,6 +79,31 @@
   }
 }
 
+/* Active Organization / Branch Pill */
+.org-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 2px 11px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f2447;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  i { color: #0d9488; font-size: 0.9rem; }
+  &:hover { border-color: #0d9488; background: #f0fdfa; }
+  .org-pill-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.05;
+    strong { font-size: 0.72rem; font-weight: 800; color: #0f2447; }
+    small { font-size: 0.63rem; color: #64748b; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
+}
+
 /* Mint-green Financial Year Pill */
 .fy-pill {
   display: inline-flex;

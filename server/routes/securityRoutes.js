@@ -193,4 +193,42 @@ router.get('/audit-entities', async (req, res) => {
     }
 });
 
+// ---- Top-Level Module Access Control ----
+router.get('/module-access', async (req, res) => {
+    try {
+        const data = await SecurityModel.getModuleAccess(req.query.userId, req.query.roleId);
+        res.json({ success: true, data });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+router.put('/module-access', async (req, res) => {
+    try {
+        const { userId, roleId, modules } = req.body || {};
+        const data = await SecurityModel.saveModuleAccess({ userId, roleId, modules });
+        await SecurityModel.logAudit({
+            username: 'Admin',
+            action: 'MODULE_ACCESS_UPDATED',
+            module: 'Security',
+            entityName: 'UserModuleAccess',
+            entityId: userId,
+            details: `Updated module access for UserID ${userId} (RoleID ${roleId || '-'})`,
+            ip: clientIp(req)
+        });
+        res.json({ success: true, data, message: 'Module access saved successfully' });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+});
+
+router.get('/my-modules', async (req, res) => {
+    try {
+        const data = await SecurityModel.getAllowedModuleKeys(req.query.userId, req.query.roleId);
+        res.json({ success: true, data });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
 module.exports = router;

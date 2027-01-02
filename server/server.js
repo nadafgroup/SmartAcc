@@ -3,7 +3,8 @@ const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
-const { connectDB } = require('./config/database');
+const { connectDB, getPool } = require('./config/database');
+const { workspaceContextMiddleware, ensureScopeColumns } = require('./utils/requestContext');
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -12,6 +13,7 @@ const PORT = parseInt(process.env.PORT || '3000', 10);
 app.use(cors());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
+app.use(workspaceContextMiddleware);
 
 // Routes
 const groupRoutes = require('./routes/accountGroupRoutes');
@@ -51,6 +53,8 @@ const reportRoutes = require('./routes/reportRoutes');
 const printRoutes = require('./routes/printRoutes');
 const securityRoutes = require('./routes/securityRoutes');
 const { configRouter, gstRouter } = require('./routes/gstComplianceRoutes');
+const financeNoteRoutes = require('./routes/financeNoteRoutes');
+const salesQuotationRoutes = require('./routes/salesQuotationRoutes');
 
 console.log('✅ State routes loaded');
 console.log('✅ District routes loaded');
@@ -91,6 +95,8 @@ app.use('/api/print', printRoutes);
 app.use('/api/security', securityRoutes);
 app.use('/api/config', configRouter);
 app.use('/api/gst', gstRouter);
+app.use('/api/finance-notes', financeNoteRoutes);
+app.use('/api/sales-quotations', salesQuotationRoutes);
 
 const { getGodowns } = require('./models/ErpCalcHelper');
 app.get('/api/godowns', async (req, res) => {
@@ -132,6 +138,7 @@ app.use((err, req, res, next) => {
 async function startServer() {
     try {
         await connectDB();
+        await ensureScopeColumns(getPool());
         app.listen(PORT, '0.0.0.0', () => {
             console.log(`\n🚀 BizNex ERP Server running on http://0.0.0.0:${PORT}`);
             console.log(`📊 API URL: http://localhost:${PORT}/api`);

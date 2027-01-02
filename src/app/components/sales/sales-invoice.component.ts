@@ -9,13 +9,14 @@ import { UnitService } from '../../services/unit.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
 import { ErpTradeFormComponent, ErpLineItem, ErpChargeRow } from '../../shared/erp-trade-form/erp-trade-form.component';
+import { PendingRefModalComponent } from '../../shared/pending-ref-modal/pending-ref-modal.component';
 import { emptyErpHeader, emptyErpLine, mapHeaderFromApi, mapLineFromApi, mapChargesFromApi, buildErpPayload } from '../../shared/erp-trade-form/erp-helpers';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-sales-invoice',
   standalone: true,
-  imports: [CommonModule, FormsModule, DssGridComponent, ErpTradeFormComponent],
+  imports: [CommonModule, FormsModule, DssGridComponent, ErpTradeFormComponent, PendingRefModalComponent],
   template: `
     <div class="page-container">
       <div *ngIf="error" class="alert-modern alert-danger"><i class="bi bi-exclamation-circle-fill"></i> {{ error }}<button type="button" class="btn-close" (click)="error=''"></button></div>
@@ -70,62 +71,28 @@ import { emptyErpHeader, emptyErpLine, mapHeaderFromApi, mapLineFromApi, mapChar
       </app-erp-trade-form>
     </div>
 
-    <!-- Pending Reference Picker Modal -->
-    <div class="ref-backdrop" *ngIf="showRefModal" (click)="showRefModal=false">
-      <div class="ref-modal" (click)="$event.stopPropagation()">
-        <div class="ref-header">
-          <h5 class="mb-0"><i class="bi bi-cloud-download"></i> Select Pending {{ refModalType === 'SO' ? 'Sales Order' : 'Delivery Challan' }} Items</h5>
-          <button type="button" class="btn-close" (click)="showRefModal=false"></button>
-        </div>
-        <div class="ref-body">
-          <div *ngIf="loadingRef" class="text-center py-4"><div class="spinner-modern"></div></div>
-          <table class="table-modern" *ngIf="!loadingRef">
-            <thead>
-              <tr>
-                <th style="width:40px"></th>
-                <th>{{ refModalType === 'SO' ? 'SO No' : 'DC No' }}</th>
-                <th>Date</th>
-                <th>Customer</th>
-                <th>Product</th>
-                <th *ngIf="refModalType==='Challan'">Batch / Exp</th>
-                <th class="text-end">Pending</th>
-                <th class="text-end">Rate (₹)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let r of refItems" (click)="r._selected = !r._selected" style="cursor:pointer;">
-                <td><input type="checkbox" class="form-check-input" [(ngModel)]="r._selected" (click)="$event.stopPropagation()" /></td>
-                <td><strong>{{ refModalType === 'SO' ? r.SONo : r.ChallanNo }}</strong></td>
-                <td class="text-nowrap">{{ refModalType === 'SO' ? r.SODate : r.ChallanDate }}</td>
-                <td>{{ r.CustomerName }}</td>
-                <td>{{ r.ProductCode }} - {{ r.ProductName }}</td>
-                <td *ngIf="refModalType==='Challan'" class="small">{{ r.BatchNo || '-' }} {{ r.ExpiryDate ? '· ' + r.ExpiryDate : '' }}</td>
-                <td class="text-end fw-bold text-primary">{{ r.PendingQty }}</td>
-                <td class="text-end">₹{{ r.Rate | number:'1.2-2' }}</td>
-              </tr>
-              <tr *ngIf="refItems.length === 0">
-                <td [attr.colspan]="refModalType==='Challan' ? 8 : 7" class="text-center py-4 text-muted">No pending {{ refModalType }} items found.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="ref-footer">
-          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="showRefModal=false">Cancel</button>
-          <button type="button" class="btn btn-sm" style="background:#0d9488;color:#fff;" (click)="applyRefItems()">
-            <i class="bi bi-check2-circle"></i> Fetch Selected Items
-          </button>
-        </div>
-      </div>
-    </div>
+    <!-- Pending SO / Delivery Challan Picker Modal (3-Pane dssAgri.NET Style) -->
+    <app-pending-ref-modal
+      [open]="showRefModal"
+      mode="3pane"
+      [title]="refModalType === 'SO' ? 'Sales Order Pending List' : 'Delivery Challan Pending List'"
+      partyLabel="Customer"
+      [docLabel]="refModalType === 'SO' ? 'Order' : 'Challan'"
+      [docNoLabel]="refModalType === 'SO' ? 'Order No.' : 'Challan No.'"
+      [showBatch]="refModalType === 'Challan'"
+      partyIdKey="CustomerAccountID"
+      partyNameKey="CustomerName"
+      [docIdKey]="refModalType === 'SO' ? 'SOID' : 'ChallanID'"
+      [docNoKey]="refModalType === 'SO' ? 'SONo' : 'ChallanNo'"
+      [docDateKey]="refModalType === 'SO' ? 'SODate' : 'ChallanDate'"
+      [itemIdKey]="refModalType === 'SO' ? 'SOItemID' : 'ChallanItemID'"
+      [loading]="loadingRef"
+      [items]="refItems"
+      (closeClick)="showRefModal = false"
+      (confirmClick)="applyRefItems($event)">
+    </app-pending-ref-modal>
   `,
-  styleUrls: ['../../styles/common.scss'],
-  styles: [`
-    .ref-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 1055; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .ref-modal { width: 100%; max-width: 960px; max-height: 82vh; background: #fff; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.28); }
-    .ref-header { padding: 14px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
-    .ref-body { padding: 14px 20px; overflow-y: auto; flex: 1; }
-    .ref-footer { padding: 12px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px; }
-  `]
+  styleUrls: ['../../styles/common.scss']
 })
 export class SalesInvoiceComponent implements OnInit {
   invoices: any[] = [];
@@ -163,6 +130,8 @@ export class SalesInvoiceComponent implements OnInit {
     { key: 'SubTotal', label: 'Taxable (₹)', type: 'currency', width: '115px' },
     { key: 'TaxAmount', label: 'GST (₹)', type: 'currency', width: '100px' },
     { key: 'NetAmount', label: 'Net Amt (₹)', type: 'currency', width: '120px' },
+    { key: 'BranchName', label: 'Branch', width: '105px' },
+    { key: 'YearCode', label: 'Year', width: '90px' },
     { key: 'Status', label: 'Status', type: 'status', width: '85px' }
   ];
 
@@ -226,11 +195,11 @@ export class SalesInvoiceComponent implements OnInit {
     });
   }
 
-  applyRefItems(): void {
-    const picked = this.refItems.filter(r => r._selected);
-    if (picked.length === 0) { this.showRefModal = false; return; }
+  applyRefItems(picked: any[]): void {
+    if (!picked || picked.length === 0) { this.showRefModal = false; return; }
     const first = picked[0];
     this.header.PartyAccountID = first.CustomerAccountID;
+    if (first.Location && !this.header.Location) this.header.Location = first.Location;
     this.header.RefType = this.refModalType;
     const refNo = Array.from(new Set(picked.map(r => this.refModalType === 'SO' ? r.SONo : r.ChallanNo))).join(', ');
     if (this.refModalType === 'SO') { this.header.RefOrderID = first.SOID; this.header.RefOrderNo = refNo; }
@@ -238,13 +207,15 @@ export class SalesInvoiceComponent implements OnInit {
     const isLocal = this.header.PartyType !== 'Interstate';
 
     this.items = picked.map(r => ({
-      ...emptyErpLine(this.godowns[0]?.GodownName || 'Main Godown'),
+      ...emptyErpLine(r.GodownName || this.godowns[0]?.GodownName || 'Main Godown'),
       ProductID: r.ProductID, UnitID: r.UnitID || '',
       SourceSOID: this.refModalType === 'SO' ? r.SOID : (r.SourceSOID || null),
       SourceSOItemID: this.refModalType === 'SO' ? r.SOItemID : (r.SourceSOItemID || null),
       SourceChallanID: this.refModalType === 'Challan' ? r.ChallanID : null,
       SourceChallanItemID: this.refModalType === 'Challan' ? r.ChallanItemID : null,
       RefLabel: this.refModalType === 'SO' ? r.SONo : r.ChallanNo,
+      Cases: Number(r.Cases || 0),
+      MRP: Number(r.MRP || 0),
       BatchNo: r.BatchNo || '',
       MfgDate: r.MfgDate ? String(r.MfgDate).slice(0, 10) : '',
       ExpiryDate: r.ExpiryDate ? String(r.ExpiryDate).slice(0, 10) : '',

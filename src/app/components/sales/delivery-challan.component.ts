@@ -8,13 +8,14 @@ import { UnitService } from '../../services/unit.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { DssGridComponent, DssGridColumn } from '../../shared/dss-grid/dss-grid.component';
 import { ErpTradeFormComponent, ErpLineItem, ErpChargeRow } from '../../shared/erp-trade-form/erp-trade-form.component';
+import { PendingRefModalComponent } from '../../shared/pending-ref-modal/pending-ref-modal.component';
 import { emptyErpHeader, emptyErpLine, mapHeaderFromApi, mapLineFromApi, mapChargesFromApi, buildErpPayload } from '../../shared/erp-trade-form/erp-helpers';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-delivery-challan',
   standalone: true,
-  imports: [CommonModule, FormsModule, DssGridComponent, ErpTradeFormComponent],
+  imports: [CommonModule, FormsModule, DssGridComponent, ErpTradeFormComponent, PendingRefModalComponent],
   template: `
     <div class="page-container">
       <div *ngIf="error" class="alert-modern alert-danger"><i class="bi bi-exclamation-circle-fill"></i> {{ error }}<button type="button" class="btn-close" (click)="error=''"></button></div>
@@ -67,49 +68,27 @@ import { emptyErpHeader, emptyErpLine, mapHeaderFromApi, mapLineFromApi, mapChar
       </app-erp-trade-form>
     </div>
 
-    <!-- Pending SO Picker Modal -->
-    <div class="ref-backdrop" *ngIf="showSOModal" (click)="showSOModal=false">
-      <div class="ref-modal" (click)="$event.stopPropagation()">
-        <div class="ref-header">
-          <h5 class="mb-0"><i class="bi bi-cloud-download"></i> Select Pending Sales Order Items</h5>
-          <button type="button" class="btn-close" (click)="showSOModal=false"></button>
-        </div>
-        <div class="ref-body">
-          <div *ngIf="loadingPending" class="text-center py-4"><div class="spinner-modern"></div></div>
-          <table class="table-modern" *ngIf="!loadingPending">
-            <thead><tr><th style="width:40px"></th><th>SO No</th><th>Date</th><th>Customer</th><th>Product</th><th class="text-end">Ordered</th><th class="text-end">Pending</th><th class="text-end">Rate (₹)</th></tr></thead>
-            <tbody>
-              <tr *ngFor="let p of pendingSOItems" (click)="p._selected = !p._selected" style="cursor:pointer;">
-                <td><input type="checkbox" class="form-check-input" [(ngModel)]="p._selected" (click)="$event.stopPropagation()" /></td>
-                <td><strong>{{ p.SONo }}</strong></td>
-                <td class="text-nowrap">{{ p.SODate }}</td>
-                <td>{{ p.CustomerName }}</td>
-                <td>{{ p.ProductCode }} - {{ p.ProductName }}</td>
-                <td class="text-end">{{ p.OrderedQty }}</td>
-                <td class="text-end fw-bold text-primary">{{ p.PendingQty }}</td>
-                <td class="text-end">₹{{ p.Rate | number:'1.2-2' }}</td>
-              </tr>
-              <tr *ngIf="pendingSOItems.length === 0"><td colspan="8" class="text-center py-4 text-muted">No pending Sales Order items found.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="ref-footer">
-          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="showSOModal=false">Cancel</button>
-          <button type="button" class="btn btn-sm" style="background:#0d9488;color:#fff;" (click)="applySelectedSOItems()">
-            <i class="bi bi-check2-circle"></i> Fetch Selected Items
-          </button>
-        </div>
-      </div>
-    </div>
+    <!-- Pending SO Picker Modal (3-Pane dssAgri.NET Style) -->
+    <app-pending-ref-modal
+      [open]="showSOModal"
+      mode="3pane"
+      title="Sales Order Pending List"
+      partyLabel="Customer"
+      docLabel="Order"
+      docNoLabel="Order No."
+      partyIdKey="CustomerAccountID"
+      partyNameKey="CustomerName"
+      docIdKey="SOID"
+      docNoKey="SONo"
+      docDateKey="SODate"
+      itemIdKey="SOItemID"
+      [loading]="loadingPending"
+      [items]="pendingSOItems"
+      (closeClick)="showSOModal = false"
+      (confirmClick)="applySelectedSOItems($event)">
+    </app-pending-ref-modal>
   `,
-  styleUrls: ['../../styles/common.scss'],
-  styles: [`
-    .ref-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 1055; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .ref-modal { width: 100%; max-width: 960px; max-height: 82vh; background: #fff; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.28); }
-    .ref-header { padding: 14px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
-    .ref-body { padding: 14px 20px; overflow-y: auto; flex: 1; }
-    .ref-footer { padding: 12px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px; }
-  `]
+  styleUrls: ['../../styles/common.scss']
 })
 export class DeliveryChallanComponent implements OnInit {
   challans: any[] = [];
@@ -142,6 +121,8 @@ export class DeliveryChallanComponent implements OnInit {
     { key: 'VehicleNo', label: 'Vehicle', width: '115px' },
     { key: 'PendingInvoiceQty', label: 'Pending Bill', width: '105px' },
     { key: 'NetAmount', label: 'Value (₹)', type: 'currency', width: '120px' },
+    { key: 'BranchName', label: 'Branch', width: '105px' },
+    { key: 'YearCode', label: 'Year', width: '90px' },
     { key: 'Status', label: 'Status', type: 'badge', width: '100px' }
   ];
 
@@ -193,18 +174,20 @@ export class DeliveryChallanComponent implements OnInit {
     });
   }
 
-  applySelectedSOItems(): void {
-    const picked = this.pendingSOItems.filter(p => p._selected);
-    if (picked.length === 0) { this.showSOModal = false; return; }
+  applySelectedSOItems(picked: any[]): void {
+    if (!picked || picked.length === 0) { this.showSOModal = false; return; }
     const first = picked[0];
     this.header.PartyAccountID = first.CustomerAccountID;
+    if (first.Location && !this.header.Location) this.header.Location = first.Location;
     this.header.RefOrderID = first.SOID;
     this.header.RefOrderNo = Array.from(new Set(picked.map(p => p.SONo))).join(', ');
     const isLocal = this.header.PartyType !== 'Interstate';
     this.items = picked.map(p => ({
-      ...emptyErpLine(this.godowns[0]?.GodownName || 'Main Godown'),
+      ...emptyErpLine(p.GodownName || this.godowns[0]?.GodownName || 'Main Godown'),
       ProductID: p.ProductID, UnitID: p.UnitID || '',
       SourceSOID: p.SOID, SourceSOItemID: p.SOItemID, RefLabel: p.SONo,
+      Cases: Number(p.Cases || 0),
+      MRP: Number(p.MRP || 0),
       Qty: Number(p.PendingQty), Rate: Number(p.Rate || 0),
       DiscPer: 'Pct', DiscRate: Number(p.DiscountPercent || 0),
       TaxPercent: Number(p.TaxPercent || 0),

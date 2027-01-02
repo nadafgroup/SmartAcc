@@ -16,6 +16,18 @@ export class SalesCycleService {
     return this.http.get<any>('/api/product-batches', { params });
   }
 
+  // Sales Quotations
+  getQuotations(): Observable<any> { return this.http.get<any>('/api/sales-quotations'); }
+  getQuotationById(id: number): Observable<any> { return this.http.get<any>(`/api/sales-quotations/${id}`); }
+  getNextQuotationNo(): Observable<any> { return this.http.get<any>('/api/sales-quotations/next-no'); }
+  getPendingQuotationItems(customerId?: number | string): Observable<any> {
+    let params = new HttpParams();
+    if (customerId) params = params.set('customerId', String(customerId));
+    return this.http.get<any>('/api/sales-quotations/pending-items', { params });
+  }
+  createQuotation(data: any): Observable<any> { return this.http.post<any>('/api/sales-quotations', data); }
+  deleteQuotation(id: number): Observable<any> { return this.http.delete<any>(`/api/sales-quotations/${id}`); }
+
   // Sales Orders
   getSOs(): Observable<any> { return this.http.get<any>('/api/sales-orders'); }
   getSOById(id: number): Observable<any> { return this.http.get<any>(`/api/sales-orders/${id}`); }

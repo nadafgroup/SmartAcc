@@ -3,6 +3,7 @@ const VoucherModel = require('./VoucherModel');
 const { adjustBatchStock } = require('./BatchStockHelper');
 const { computeLineErp, computeHeaderErpTotals, persistHeaderErp, persistLineErp, saveCharges, getCharges, deleteCharges } = require('./ErpCalcHelper');
 const { buildPostingLines } = require('./AccountPostingHelper');
+const { resolveScope, buildScopeConditions } = require('../utils/requestContext');
 
 function calcProductItems(items, qtyKey = 'Quantity') {
     if (!Array.isArray(items) || items.length === 0) {
@@ -93,16 +94,26 @@ class PurchaseCycleModel {
     }
 
     static async getPOs() {
+        const params = [];
+        const conds = buildScopeConditions('po', params);
+        const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
         const res = await getPool().query(`
             SELECT po.*,
                    ai."AccountName" AS "SupplierName",
+                   f."TradeName" AS "FirmName",
+                   b."Name" AS "BranchName",
+                   fy."YearCode" AS "YearCode",
                    (SELECT COUNT(*) FROM "PurchaseOrderItems" i WHERE i."POID" = po."POID") AS "ItemCount",
                    (SELECT COALESCE(SUM(GREATEST(0, i."OrderedQty" - i."ReceivedQty" - i."BilledQty")), 0)
                     FROM "PurchaseOrderItems" i WHERE i."POID" = po."POID") AS "PendingQty"
             FROM "PurchaseOrders" po
             INNER JOIN "AccountInfo" ai ON po."SupplierAccountID" = ai."AccountID"
+            LEFT JOIN "Firms" f ON po."FirmID" = f."FirmID"
+            LEFT JOIN "Branches" b ON po."BranchID" = b."BranchID"
+            LEFT JOIN "FinancialYears" fy ON po."FinancialYearID" = fy."FinancialYearID"
+            ${where}
             ORDER BY po."PODate" DESC, po."POID" DESC
-        `);
+        `, params);
         return res.rows;
     }
 
@@ -129,17 +140,24 @@ class PurchaseCycleModel {
 
     static async getPendingPOItems(supplierId = null) {
         const params = [];
-        let supCond = '';
+        const conds = [];
         if (supplierId) {
             params.push(Number(supplierId));
-            supCond = `AND po."SupplierAccountID" = $1`;
+            conds.push(`po."SupplierAccountID" = $${params.length}`);
         }
+        conds.push(...buildScopeConditions('po', params));
+        const supCond = conds.length ? `AND ${conds.join(' AND ')}` : '';
         const res = await getPool().query(`
             SELECT
                 po."POID", po."PONo", po."PODate", po."SupplierAccountID",
                 ai."AccountName" AS "SupplierName",
+                COALESCE(NULLIF(po."Location", ''), NULLIF(ai."City", ''), '') AS "Location",
+                COALESCE(NULLIF(ai."Mobile", ''), NULLIF(ai."Phone", ''), '') AS "MobNo",
                 i."POItemID", i."ProductID", pr."ProductCode", pr."ProductName",
                 i."UnitID", u."UnitCode",
+                COALESCE(i."Cases", 0) AS "Cases",
+                COALESCE(i."MRP", 0) AS "MRP",
+                COALESCE(i."GodownName", 'Main Godown') AS "GodownName",
                 i."OrderedQty", i."ReceivedQty", i."BilledQty",
                 GREATEST(0, i."OrderedQty" - i."ReceivedQty" - i."BilledQty") AS "PendingQty",
                 i."Rate", i."DiscountPercent", i."TaxPercent"
@@ -162,6 +180,7 @@ class PurchaseCycleModel {
         const partyType = data.PartyType || 'Local';
         const erpLines = data.items.map((it) => computeLineErp(it, Number(it.OrderedQty ?? it.Quantity ?? 0), partyType));
         const totals = computeHeaderErpTotals(data, erpLines, data.charges || []);
+        const scope = resolveScope(data);
         const poNo = data.PONo?.trim() || await this.getNextPONo();
 
         const client = await getPool().connect();
@@ -178,7 +197,7 @@ class PurchaseCycleModel {
                 RETURNING "POID"
             `, [
                 poNo, data.PODate, data.ExpectedDate || null, Number(data.SupplierAccountID),
-                data.FirmID || null, data.BranchID || null, data.FinancialYearID || null,
+                scope.FirmID, scope.BranchID, scope.FinancialYearID,
                 totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, totals.netAmount, data.Remarks || '', data.CreatedBy || 'Admin'
             ]);
             const poId = hRes.rows[0].POID;
@@ -229,16 +248,26 @@ class PurchaseCycleModel {
     }
 
     static async getInwards() {
+        const params = [];
+        const conds = buildScopeConditions('w', params);
+        const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
         const res = await getPool().query(`
             SELECT w.*,
                    ai."AccountName" AS "SupplierName",
+                   f."TradeName" AS "FirmName",
+                   b."Name" AS "BranchName",
+                   fy."YearCode" AS "YearCode",
                    (SELECT COUNT(*) FROM "PurchaseInwardItems" i WHERE i."InwardID" = w."InwardID") AS "ItemCount",
                    (SELECT COALESCE(SUM(GREATEST(0, i."ReceivedQty" - i."InvoicedQty")), 0)
                     FROM "PurchaseInwardItems" i WHERE i."InwardID" = w."InwardID") AS "PendingInvoiceQty"
             FROM "PurchaseInwards" w
             INNER JOIN "AccountInfo" ai ON w."SupplierAccountID" = ai."AccountID"
+            LEFT JOIN "Firms" f ON w."FirmID" = f."FirmID"
+            LEFT JOIN "Branches" b ON w."BranchID" = b."BranchID"
+            LEFT JOIN "FinancialYears" fy ON w."FinancialYearID" = fy."FinancialYearID"
+            ${where}
             ORDER BY w."InwardDate" DESC, w."InwardID" DESC
-        `);
+        `, params);
         return res.rows;
     }
 
@@ -265,17 +294,24 @@ class PurchaseCycleModel {
 
     static async getPendingInwardItems(supplierId = null) {
         const params = [];
-        let supCond = '';
+        const conds = [];
         if (supplierId) {
             params.push(Number(supplierId));
-            supCond = `AND w."SupplierAccountID" = $1`;
+            conds.push(`w."SupplierAccountID" = $${params.length}`);
         }
+        conds.push(...buildScopeConditions('w', params));
+        const supCond = conds.length ? `AND ${conds.join(' AND ')}` : '';
         const res = await getPool().query(`
             SELECT
                 w."InwardID", w."InwardNo", w."InwardDate", w."SupplierAccountID",
                 ai."AccountName" AS "SupplierName", w."ChallanNo", w."RefPONo",
+                COALESCE(NULLIF(w."Location", ''), NULLIF(ai."City", ''), '') AS "Location",
+                COALESCE(NULLIF(ai."Mobile", ''), NULLIF(ai."Phone", ''), '') AS "MobNo",
                 i."InwardItemID", i."ProductID", pr."ProductCode", pr."ProductName",
                 i."UnitID", u."UnitCode", i."SourcePOID", i."SourcePOItemID",
+                COALESCE(i."Cases", 0) AS "Cases",
+                COALESCE(i."MRP", 0) AS "MRP",
+                COALESCE(i."GodownName", 'Main Godown') AS "GodownName",
                 i."BatchNo", i."MfgDate", i."ExpiryDate",
                 i."ReceivedQty", i."InvoicedQty",
                 GREATEST(0, i."ReceivedQty" - i."InvoicedQty") AS "PendingQty",
@@ -299,6 +335,7 @@ class PurchaseCycleModel {
         const partyType = data.PartyType || 'Local';
         const erpLines = data.items.map((it) => computeLineErp(it, Number(it.ReceivedQty ?? it.Quantity ?? 0), partyType));
         const totals = computeHeaderErpTotals(data, erpLines, data.charges || []);
+        const scope = resolveScope(data);
         const inwardNo = data.InwardNo?.trim() || await this.getNextInwardNo();
 
         const client = await getPool().connect();
@@ -316,7 +353,7 @@ class PurchaseCycleModel {
                 RETURNING "InwardID"
             `, [
                 inwardNo, data.InwardDate, Number(data.SupplierAccountID),
-                data.FirmID || null, data.BranchID || null, data.FinancialYearID || null,
+                scope.FirmID, scope.BranchID, scope.FinancialYearID,
                 data.RefPOID ? Number(data.RefPOID) : null, data.RefPONo || '',
                 data.ChallanNo || '', data.ChallanDate || null, data.VehicleNo || '',
                 totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, totals.netAmount, data.Remarks || '', data.CreatedBy || 'Admin'
@@ -435,14 +472,24 @@ class PurchaseCycleModel {
     }
 
     static async getReturns() {
+        const params = [];
+        const conds = buildScopeConditions('r', params);
+        const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
         const res = await getPool().query(`
             SELECT r.*,
                    ai."AccountName" AS "SupplierName",
+                   f."TradeName" AS "FirmName",
+                   b."Name" AS "BranchName",
+                   fy."YearCode" AS "YearCode",
                    (SELECT COUNT(*) FROM "PurchaseReturnItems" i WHERE i."ReturnID" = r."ReturnID") AS "ItemCount"
             FROM "PurchaseReturns" r
             INNER JOIN "AccountInfo" ai ON r."SupplierAccountID" = ai."AccountID"
+            LEFT JOIN "Firms" f ON r."FirmID" = f."FirmID"
+            LEFT JOIN "Branches" b ON r."BranchID" = b."BranchID"
+            LEFT JOIN "FinancialYears" fy ON r."FinancialYearID" = fy."FinancialYearID"
+            ${where}
             ORDER BY r."ReturnDate" DESC, r."ReturnID" DESC
-        `);
+        `, params);
         return res.rows;
     }
 
@@ -472,6 +519,7 @@ class PurchaseCycleModel {
         const partyType = data.PartyType || 'Local';
         const erpLines = data.items.map((it) => computeLineErp(it, Number(it.ReturnQty ?? it.Quantity ?? 0), partyType));
         const totals = computeHeaderErpTotals(data, erpLines, data.charges || []);
+        const scope = resolveScope(data);
         const netAmount = totals.netAmount;
         const returnNo = data.ReturnNo?.trim() || await this.getNextReturnNo();
 
@@ -490,7 +538,7 @@ class PurchaseCycleModel {
                 RETURNING "ReturnID"
             `, [
                 returnNo, data.ReturnDate, Number(data.SupplierAccountID),
-                data.FirmID || null, data.BranchID || null, data.FinancialYearID || null,
+                scope.FirmID, scope.BranchID, scope.FinancialYearID,
                 data.SourcePurchaseID ? Number(data.SourcePurchaseID) : null,
                 data.SourceInvoiceNo || '', data.Reason || 'Damaged / Defective / Excess',
                 totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, netAmount, data.Remarks || '', data.CreatedBy || 'Admin'
@@ -539,9 +587,9 @@ class PurchaseCycleModel {
                     VoucherNo: `DN-${returnNo}`,
                     VoucherDate: data.ReturnDate,
                     VoucherType: 'PurchaseReturn',
-                    FirmID: data.FirmID || null,
-                    BranchID: data.BranchID || null,
-                    FinancialYearID: data.FinancialYearID || null,
+                    FirmID: scope.FirmID,
+                    BranchID: scope.BranchID,
+                    FinancialYearID: scope.FinancialYearID,
                     ReferenceNo: returnNo,
                     Narration: `Purchase Return / Debit Note ${returnNo}${data.SourceInvoiceNo ? ' (Inv ' + data.SourceInvoiceNo + ')' : ''}`,
                     lines
@@ -597,14 +645,24 @@ class PurchaseCycleModel {
     }
 
     static async getOtherPurchases() {
+        const params = [];
+        const conds = buildScopeConditions('op', params);
+        const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
         const res = await getPool().query(`
             SELECT op.*,
                    ai."AccountName" AS "SupplierName",
+                   f."TradeName" AS "FirmName",
+                   b."Name" AS "BranchName",
+                   fy."YearCode" AS "YearCode",
                    (SELECT COUNT(*) FROM "OtherPurchaseItems" i WHERE i."OtherPurchaseID" = op."OtherPurchaseID") AS "ItemCount"
             FROM "OtherPurchases" op
             INNER JOIN "AccountInfo" ai ON op."SupplierAccountID" = ai."AccountID"
+            LEFT JOIN "Firms" f ON op."FirmID" = f."FirmID"
+            LEFT JOIN "Branches" b ON op."BranchID" = b."BranchID"
+            LEFT JOIN "FinancialYears" fy ON op."FinancialYearID" = fy."FinancialYearID"
+            ${where}
             ORDER BY op."BillDate" DESC, op."OtherPurchaseID" DESC
-        `);
+        `, params);
         return res.rows;
     }
 
@@ -655,6 +713,7 @@ class PurchaseCycleModel {
             };
         });
         const totals = computeHeaderErpTotals(data, normalized.map(n => n.erp), data.charges || []);
+        const scope = resolveScope(data);
         const netAmount = totals.netAmount;
         const billNo = data.BillNo?.trim() || await this.getNextOtherBillNo();
 
@@ -673,7 +732,7 @@ class PurchaseCycleModel {
                 RETURNING "OtherPurchaseID"
             `, [
                 billNo, data.BillDate, Number(data.SupplierAccountID),
-                data.FirmID || null, data.BranchID || null, data.FinancialYearID || null,
+                scope.FirmID, scope.BranchID, scope.FinancialYearID,
                 data.SupplierBillNo || '', data.SupplierBillDate || data.BillDate,
                 data.Category || 'Service',
                 totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, totals.roundOff, netAmount,
@@ -715,9 +774,9 @@ class PurchaseCycleModel {
                     VoucherNo: `OPV-${billNo}`,
                     VoucherDate: data.BillDate,
                     VoucherType: 'Purchase',
-                    FirmID: data.FirmID || null,
-                    BranchID: data.BranchID || null,
-                    FinancialYearID: data.FinancialYearID || null,
+                    FirmID: scope.FirmID,
+                    BranchID: scope.BranchID,
+                    FinancialYearID: scope.FinancialYearID,
                     ReferenceNo: billNo,
                     Narration: `Other Purchase (${data.Category || 'Service'}) ${billNo}${data.SupplierBillNo ? ' / Vendor Bill ' + data.SupplierBillNo : ''}`,
                     lines

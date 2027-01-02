@@ -6,6 +6,7 @@ import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } 
 import { Router } from '@angular/router';
 import { OpeningBalanceService, OpeningBalanceRecord } from '../../services/opening-balance.service';
 import { AccountInfoService, AccountInfo } from '../../services/account-info.service';
+import { WorkspaceContextService } from '../../services/workspace-context.service';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -36,6 +37,11 @@ export class OpeningBalanceComponent implements OnInit {
           "key": "FinancialYear",
           "label": "Fin. Year",
           "width": "115px"
+      },
+      {
+          "key": "BranchName",
+          "label": "Branch",
+          "width": "110px"
       },
       {
           "key": "OpeningBalance",
@@ -77,7 +83,8 @@ export class OpeningBalanceComponent implements OnInit {
     private fb: FormBuilder,
     private openingBalanceService: OpeningBalanceService,
     private accountService: AccountInfoService,
-    private router: Router
+    private router: Router,
+    public workspaceCtx: WorkspaceContextService
   ) {}
 
   ngOnInit(): void {

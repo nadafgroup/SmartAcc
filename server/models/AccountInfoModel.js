@@ -1,24 +1,56 @@
 const { getPool, toBool } = require('../config/database');
 
 class AccountInfoModel {
-    static async getAll() {
+    static async getAll(filters = {}) {
         const pool = getPool();
+        const params = [];
+        const conds = [`a."IsActive" = TRUE`];
+        if (filters.mgCodes) {
+            const codes = String(filters.mgCodes)
+                .split(',')
+                .map(x => Number(x.trim()))
+                .filter(x => Number.isInteger(x) && x > 0);
+            if (codes.length > 0) {
+                params.push(codes);
+                conds.push(`mg."LegacyGrpCode" = ANY($${params.length}::int[])`);
+            }
+        }
         const result = await pool.query(`
-            SELECT a.*, g."GroupName", g."GroupCode", g."GroupType"
+            SELECT a.*,
+                   g."GroupName",
+                   g."GroupCode",
+                   g."GroupType",
+                   g."NatureOfAccount",
+                   mg."MainGroupID",
+                   mg."MainGroupCode",
+                   mg."MainGroupName",
+                   mg."LegacyGrpCode" AS "mg_code"
             FROM "AccountInfo" a
-            INNER JOIN "AccountGroups" g ON a."GroupID" = g."GroupID"
-            WHERE a."IsActive" = TRUE
-            ORDER BY a."AccountCode"
-        `);
+            LEFT JOIN "AccountGroups" g ON a."GroupID" = g."GroupID"
+            LEFT JOIN "MainGroups" mg ON g."MainGroupID" = mg."MainGroupID"
+            WHERE ${conds.join(' AND ')}
+            ORDER BY
+              CASE WHEN mg."LegacyGrpCode" IN (3, 4, 25) THEN 0 ELSE 1 END,
+              a."AccountName" ASC
+        `, params);
         return result.rows;
     }
 
     static async getById(id) {
         const pool = getPool();
         const result = await pool.query(`
-            SELECT a.*, g."GroupName", g."GroupCode"
+            SELECT a.*,
+                   g."GroupName",
+                   g."GroupCode",
+                   g."GroupType",
+                   g."NatureOfAccount",
+                   mg."MainGroupID",
+                   mg."MainGroupCode",
+                   mg."MainGroupName",
+                   mg."LegacyGrpCode" AS "mg_code"
             FROM "AccountInfo" a
-            INNER JOIN "AccountGroups" g ON a."GroupID" = g."GroupID"
+            LEFT JOIN "AccountGroups" g ON a."GroupID" = g."GroupID"
+            LEFT JOIN "MainGroups" mg ON g."MainGroupID" = mg."MainGroupID"
             WHERE a."AccountID" = $1 AND a."IsActive" = TRUE
         `, [id]);
         return result.rows[0];

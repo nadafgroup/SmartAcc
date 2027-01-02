@@ -2,6 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { getPool, toBool } = require('../config/database');
 const SecurityModel = require('../models/SecurityModel');
+const { resolveScope, buildScopeConditions } = require('../utils/requestContext');
 
 const configRouter = express.Router();
 const gstRouter = express.Router();
@@ -47,6 +48,10 @@ configRouter.put('/system', async (req, res) => {
             params.push(val);
             sets.push(`"${f}" = $${params.length}`);
         }
+        const scope = resolveScope(body);
+        if (scope.FirmID) { params.push(scope.FirmID); sets.push(`"FirmID" = $${params.length}`); }
+        if (scope.BranchID) { params.push(scope.BranchID); sets.push(`"BranchID" = $${params.length}`); }
+        if (scope.FinancialYearID) { params.push(scope.FinancialYearID); sets.push(`"FinancialYearID" = $${params.length}`); }
         sets.push(`"ModifiedDate" = NOW()`);
         const r = await getPool().query(`UPDATE "SystemConfig" SET ${sets.join(', ')} WHERE "ConfigID" = 1 RETURNING *`, params);
         res.json({ success: true, data: r.rows[0], message: 'GST & Accounting Configuration updated!' });
@@ -67,13 +72,19 @@ configRouter.put('/app-settings', async (req, res) => {
     const client = await getPool().connect();
     try {
         const settings = Array.isArray(req.body?.settings) ? req.body.settings : [];
+        const scope = resolveScope(req.body || {});
         await client.query('BEGIN');
         for (const s of settings) {
             if (!s.ParamKey) continue;
             await client.query(`
-                UPDATE "AppSettings" SET "ParamValue" = $2, "ModifiedDate" = NOW()
+                UPDATE "AppSettings"
+                SET "ParamValue" = $2,
+                    "FirmID" = COALESCE($3, "FirmID"),
+                    "BranchID" = COALESCE($4, "BranchID"),
+                    "FinancialYearID" = COALESCE($5, "FinancialYearID"),
+                    "ModifiedDate" = NOW()
                 WHERE "ParamKey" = $1
-            `, [s.ParamKey, String(s.ParamValue ?? '')]);
+            `, [s.ParamKey, String(s.ParamValue ?? ''), scope.FirmID, scope.BranchID, scope.FinancialYearID]);
         }
         await client.query('COMMIT');
         const r = await getPool().query(`SELECT * FROM "AppSettings" ORDER BY "SortOrder", "SettingID"`);
@@ -97,16 +108,19 @@ configRouter.get('/print-settings', async (req, res) => {
 configRouter.post('/print-settings', async (req, res) => {
     try {
         const b = req.body || {};
+        const scope = resolveScope(b);
         const r = await getPool().query(`
             INSERT INTO "VoucherPrintSettings" (
                 "VoucherType", "BillType", "AccountGroup", "CashCredit", "TaxType",
-                "TemplateName", "PrinterName", "PaperSize", "IsLandscape", "PromptPrint", "ShowPreview", "Copies"
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *
+                "TemplateName", "PrinterName", "PaperSize", "IsLandscape", "PromptPrint", "ShowPreview", "Copies",
+                "FirmID", "BranchID", "FinancialYearID"
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *
         `, [
             b.VoucherType || 'Sales Invoice', b.BillType || 'Not Applicable', b.AccountGroup || 'Not Applicable',
             b.CashCredit || 'All', b.TaxType || 'GST', b.TemplateName || 'Standard GST Tax Invoice',
             b.PrinterName || 'Microsoft Print to PDF', b.PaperSize || 'A4',
-            toBool(b.IsLandscape, false), toBool(b.PromptPrint, false), toBool(b.ShowPreview, true), Number(b.Copies || 1)
+            toBool(b.IsLandscape, false), toBool(b.PromptPrint, false), toBool(b.ShowPreview, true), Number(b.Copies || 1),
+            scope.FirmID, scope.BranchID, scope.FinancialYearID
         ]);
         res.status(201).json({ success: true, data: r.rows[0], message: 'Print profile added!' });
     } catch (err) { res.status(400).json({ success: false, message: err.message }); }
@@ -116,6 +130,7 @@ configRouter.put('/print-settings', async (req, res) => {
     const client = await getPool().connect();
     try {
         const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+        const scope = resolveScope(req.body || {});
         await client.query('BEGIN');
         for (const b of rows) {
             if (!b.PrintID) continue;
@@ -123,12 +138,15 @@ configRouter.put('/print-settings', async (req, res) => {
                 UPDATE "VoucherPrintSettings" SET
                     "VoucherType" = $2, "BillType" = $3, "AccountGroup" = $4, "CashCredit" = $5,
                     "TaxType" = $6, "TemplateName" = $7, "PrinterName" = $8, "PaperSize" = $9,
-                    "IsLandscape" = $10, "PromptPrint" = $11, "ShowPreview" = $12, "Copies" = $13, "ModifiedDate" = NOW()
+                    "IsLandscape" = $10, "PromptPrint" = $11, "ShowPreview" = $12, "Copies" = $13,
+                    "FirmID" = COALESCE($14, "FirmID"), "BranchID" = COALESCE($15, "BranchID"), "FinancialYearID" = COALESCE($16, "FinancialYearID"),
+                    "ModifiedDate" = NOW()
                 WHERE "PrintID" = $1
             `, [
                 Number(b.PrintID), b.VoucherType, b.BillType, b.AccountGroup, b.CashCredit,
                 b.TaxType, b.TemplateName, b.PrinterName, b.PaperSize,
-                toBool(b.IsLandscape, false), toBool(b.PromptPrint, false), toBool(b.ShowPreview, true), Number(b.Copies || 1)
+                toBool(b.IsLandscape, false), toBool(b.PromptPrint, false), toBool(b.ShowPreview, true), Number(b.Copies || 1),
+                scope.FirmID, scope.BranchID, scope.FinancialYearID
             ]);
         }
         await client.query('COMMIT');
@@ -226,6 +244,9 @@ async function buildNICPayload(saleId) {
 gstRouter.get('/overview', async (req, res) => {
     try {
         const pool = getPool();
+        const invParams = [];
+        const invConds = buildScopeConditions('s', invParams);
+        const invWhere = invConds.length ? `WHERE ${invConds.join(' AND ')}` : '';
         const invs = await pool.query(`
             SELECT s."SaleID", s."InvoiceNo", s."InvoiceDate", ai."AccountName" AS "CustomerName",
                    s."GSTNo", s."NetAmount", s."PartyType",
@@ -234,9 +255,13 @@ gstRouter.get('/overview', async (req, res) => {
                    s."EWayBillNo", s."EWayValidUpto"
             FROM "SalesInvoices" s
             INNER JOIN "AccountInfo" ai ON s."CustomerAccountID" = ai."AccountID"
+            ${invWhere}
             ORDER BY s."InvoiceDate" DESC, s."SaleID" DESC
-        `);
-        const eways = await pool.query(`SELECT * FROM "EWayBills" ORDER BY "ModifiedDate" DESC`);
+        `, invParams);
+        const ewParams = [];
+        const ewConds = buildScopeConditions('', ewParams);
+        const ewWhere = ewConds.length ? `WHERE ${ewConds.join(' AND ')}` : '';
+        const eways = await pool.query(`SELECT * FROM "EWayBills" ${ewWhere} ORDER BY "ModifiedDate" DESC`, ewParams);
         res.json({ success: true, data: { invoices: invs.rows, ewayBills: eways.rows } });
     } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
@@ -354,33 +379,39 @@ gstRouter.post('/eway/save', async (req, res) => {
             validUpto: validUpto.toISOString()
         };
 
+        const scope = resolveScope(b);
         const r = await getPool().query(`
             INSERT INTO "EWayBills" (
                 "DocType", "DocID", "DocNo", "EWayBillNo", "IRN", "DistanceKm",
                 "Transporter", "TransporterID", "LRNo", "LRDate", "VehicleNo",
-                "BillDate", "ValidUptoDate", "Status", "PayloadJSON", "ModifiedDate"
+                "BillDate", "ValidUptoDate", "Status", "PayloadJSON",
+                "FirmID", "BranchID", "FinancialYearID", "ModifiedDate"
             )
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,NOW())
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,NOW())
             ON CONFLICT ("DocType", "DocID")
             DO UPDATE SET
-                "EWayBillNo"    = EXCLUDED."EWayBillNo",
-                "IRN"           = EXCLUDED."IRN",
-                "DistanceKm"    = EXCLUDED."DistanceKm",
-                "Transporter"   = EXCLUDED."Transporter",
-                "TransporterID" = EXCLUDED."TransporterID",
-                "LRNo"          = EXCLUDED."LRNo",
-                "LRDate"        = EXCLUDED."LRDate",
-                "VehicleNo"     = EXCLUDED."VehicleNo",
-                "BillDate"      = EXCLUDED."BillDate",
-                "ValidUptoDate" = EXCLUDED."ValidUptoDate",
-                "Status"        = EXCLUDED."Status",
-                "PayloadJSON"   = EXCLUDED."PayloadJSON",
-                "ModifiedDate"  = NOW()
+                "EWayBillNo"      = EXCLUDED."EWayBillNo",
+                "IRN"             = EXCLUDED."IRN",
+                "DistanceKm"      = EXCLUDED."DistanceKm",
+                "Transporter"     = EXCLUDED."Transporter",
+                "TransporterID"   = EXCLUDED."TransporterID",
+                "LRNo"            = EXCLUDED."LRNo",
+                "LRDate"          = EXCLUDED."LRDate",
+                "VehicleNo"       = EXCLUDED."VehicleNo",
+                "BillDate"        = EXCLUDED."BillDate",
+                "ValidUptoDate"   = EXCLUDED."ValidUptoDate",
+                "Status"          = EXCLUDED."Status",
+                "PayloadJSON"     = EXCLUDED."PayloadJSON",
+                "FirmID"          = COALESCE(EXCLUDED."FirmID", "EWayBills"."FirmID"),
+                "BranchID"        = COALESCE(EXCLUDED."BranchID", "EWayBills"."BranchID"),
+                "FinancialYearID" = COALESCE(EXCLUDED."FinancialYearID", "EWayBills"."FinancialYearID"),
+                "ModifiedDate"    = NOW()
             RETURNING *
         `, [
             docType, docId, b.DocNo || '', ewayNo || null, b.IRN || null, distanceKm,
             b.Transporter || '', b.TransporterID || '', b.LRNo || '', b.LRDate || null, b.VehicleNo || '',
-            billDate.toISOString(), validUpto.toISOString(), status, JSON.stringify(payload)
+            billDate.toISOString(), validUpto.toISOString(), status, JSON.stringify(payload),
+            scope.FirmID, scope.BranchID, scope.FinancialYearID
         ]);
 
         // Mirror E-Way No & Validity onto header table

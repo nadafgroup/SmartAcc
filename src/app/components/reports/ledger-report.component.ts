@@ -6,6 +6,7 @@ import { Subscription } from 'rxjs';
 import { ReportService } from '../../services/report.service';
 import { AccountInfoService } from '../../services/account-info.service';
 import { FinancialYearService } from '../../services/financial-year.service';
+import { WorkspaceContextService } from '../../services/workspace-context.service';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -145,7 +146,8 @@ export class LedgerReportComponent implements OnInit, OnDestroy {
     private accountService: AccountInfoService,
     private fyService: FinancialYearService,
     private route: ActivatedRoute,
-    private router: Router
+    private router: Router,
+    private workspaceCtx: WorkspaceContextService
   ) {}
 
   ngOnInit(): void {
@@ -243,12 +245,12 @@ export class LedgerReportComponent implements OnInit, OnDestroy {
 
   exportPdf(): void {
     if (!this.accountId) return;
-    window.open(`/api/print/ledger/pdf?accountId=${this.accountId}&from=${this.from}&to=${this.to}`, '_blank');
+    window.open(this.workspaceCtx.appendScopeParams(`/api/print/ledger/pdf?accountId=${this.accountId}&from=${this.from}&to=${this.to}`), '_blank');
   }
 
   exportExcel(): void {
     if (!this.accountId) return;
-    window.open(`/api/print/ledger/excel?accountId=${this.accountId}&from=${this.from}&to=${this.to}`, '_blank');
+    window.open(this.workspaceCtx.appendScopeParams(`/api/print/ledger/excel?accountId=${this.accountId}&from=${this.from}&to=${this.to}`), '_blank');
   }
 
   print(): void { window.print(); }

@@ -44,13 +44,6 @@ export class LoginComponent implements OnInit {
     this.showPassword = !this.showPassword;
   }
 
-  fillDemoCredentials(user: string, pass: string): void {
-    this.username = user;
-    this.password = pass;
-    this.error = '';
-    this.showForgotInfo = false;
-  }
-
   toggleForgotInfo(event: Event): void {
     event.preventDefault();
     this.showForgotInfo = !this.showForgotInfo;
@@ -78,7 +71,7 @@ export class LoginComponent implements OnInit {
               localStorage.removeItem(REMEMBER_KEY);
             }
           } catch {}
-          this.router.navigate(['dashboard']);
+          this.router.navigate(['/select-organization']);
         } else {
           this.error = response.message || 'Invalid username or password.';
         }

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { ReportService } from '../../services/report.service';
 import { FinancialYearService } from '../../services/financial-year.service';
+import { WorkspaceContextService } from '../../services/workspace-context.service';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -100,7 +101,11 @@ export class StockSummaryReportComponent implements OnInit, OnDestroy {
   private fySub?: Subscription;
   private lastRangeKey = '';
 
-  constructor(private reportService: ReportService, private fyService: FinancialYearService) {}
+  constructor(
+    private reportService: ReportService,
+    private fyService: FinancialYearService,
+    private workspaceCtx: WorkspaceContextService
+  ) {}
 
   ngOnInit(): void {
     this.applyFinancialYearDates();
@@ -141,7 +146,7 @@ export class StockSummaryReportComponent implements OnInit, OnDestroy {
     });
   }
 
-  exportPdf(): void { window.open(`/api/print/stock-summary/pdf?from=${this.from}&to=${this.to}`, '_blank'); }
-  exportExcel(): void { window.open(`/api/print/stock-summary/excel?from=${this.from}&to=${this.to}`, '_blank'); }
+  exportPdf(): void { window.open(this.workspaceCtx.appendScopeParams(`/api/print/stock-summary/pdf?from=${this.from}&to=${this.to}`), '_blank'); }
+  exportExcel(): void { window.open(this.workspaceCtx.appendScopeParams(`/api/print/stock-summary/excel?from=${this.from}&to=${this.to}`), '_blank'); }
   print(): void { window.print(); }
 }

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DssToolbarComponent } from '../dss-toolbar/dss-toolbar.component';
 import { GstConfigService } from '../../services/gst-config.service';
+import { WorkspaceContextService } from '../../services/workspace-context.service';
 
 export interface ErpLineItem {
   ProductID?: number | string;
@@ -103,7 +104,14 @@ export class ErpTradeFormComponent implements OnInit, OnChanges {
   selectedIndex = 0;
   sysConfig: any = {};
 
-  constructor(private gstConfigService: GstConfigService) {}
+  constructor(
+    private gstConfigService: GstConfigService,
+    public workspaceCtx: WorkspaceContextService
+  ) {}
+
+  get activeScopeLabel(): string {
+    return this.workspaceCtx.getScopeLabel();
+  }
 
   ngOnInit(): void {
     this.gstConfigService.getSystemConfig().subscribe({

@@ -23,6 +23,8 @@ export class NavbarComponent {
   @Input() sidebarOpen: boolean = false;
   @Input() financialYears: string[] = ['20262027'];
   @Input() selectedYear: string = '20262027';
+  @Input() orgBranchName: string = '';
+  @Input() orgFirmName: string = '';
 
   userName: string = 'ADMIN';
   userRole: string = 'Administrator';
@@ -58,6 +60,11 @@ export class NavbarComponent {
   onOpenModules(): void {
     this.userMenuOpen = false;
     this.openModules.emit();
+  }
+
+  goSelectOrg(): void {
+    this.userMenuOpen = false;
+    this.router.navigate(['/select-organization']);
   }
 
   goChangePassword(): void {

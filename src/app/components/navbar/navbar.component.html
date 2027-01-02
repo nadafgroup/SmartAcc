@@ -13,6 +13,20 @@
       <i class="bi bi-list"></i>
     </button>
 
+    <!-- Active Branch / Firm Switcher -->
+    <button
+      type="button"
+      class="org-pill hide-mobile"
+      *ngIf="orgFirmName || orgBranchName"
+      (click)="goSelectOrg()"
+      title="Switch Organization / Branch / Financial Year">
+      <i class="bi bi-building"></i>
+      <span class="org-pill-text">
+        <strong>{{ orgBranchName || 'Branch' }}</strong>
+        <small>{{ orgFirmName }}</small>
+      </span>
+    </button>
+
     <!-- Mint-Green Financial Year Pill Selector -->
     <div class="fy-pill">
       <i class="bi bi-calendar3"></i>
@@ -54,6 +68,10 @@
           <strong>{{ userName }}</strong>
           <span>{{ userRole }}</span>
         </div>
+        <button type="button" class="ud-item" (click)="goSelectOrg()">
+          <i class="bi bi-building"></i>
+          <span>Switch Organization</span>
+        </button>
         <button type="button" class="ud-item" (click)="onOpenModules()">
           <i class="bi bi-sliders"></i>
           <span>Modules &amp; Settings</span>

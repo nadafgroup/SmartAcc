@@ -246,6 +246,99 @@ class SecurityModel {
         `, [Number(userId), toBool(isLocked, false)]);
         return res.rows[0];
     }
+
+    // ---- Top-Level Module Access Control (Admin, Finance, Masters, Purchase, Sales) ----
+    static TOP_MODULES = [
+        { ModuleKey: 'admin', ModuleName: 'Admin' },
+        { ModuleKey: 'finance', ModuleName: 'Finance' },
+        { ModuleKey: 'master', ModuleName: 'Masters' },
+        { ModuleKey: 'purchase', ModuleName: 'Purchase' },
+        { ModuleKey: 'sales', ModuleName: 'Sales' }
+    ];
+
+    static async ensureModuleAccessTable() {
+        await getPool().query(`
+            CREATE TABLE IF NOT EXISTS "UserModuleAccess" (
+                "AccessID"     SERIAL PRIMARY KEY,
+                "RoleID"       INTEGER REFERENCES "Roles"("RoleID") ON DELETE SET NULL,
+                "UserID"       INTEGER NOT NULL REFERENCES "Users"("UserID") ON DELETE CASCADE,
+                "ModuleKey"    VARCHAR(30) NOT NULL,
+                "HasAccess"    BOOLEAN NOT NULL DEFAULT TRUE,
+                "ModifiedDate" TIMESTAMP WITHOUT TIME ZONE DEFAULT NOW(),
+                CONSTRAINT "UQ_UserModuleAccess_User_Module" UNIQUE ("UserID", "ModuleKey")
+            )
+        `);
+    }
+
+    static async getModuleAccess(userId, roleId = null) {
+        await this.ensureModuleAccessTable();
+        const saved = new Map();
+        if (userId) {
+            const res = await getPool().query(
+                `SELECT "ModuleKey", "HasAccess" FROM "UserModuleAccess" WHERE "UserID" = $1`,
+                [Number(userId)]
+            );
+            for (const r of res.rows) saved.set(r.ModuleKey, Boolean(r.HasAccess));
+        }
+
+        // Default: Administrators get all 5 modules; other users default to all except Admin unless explicitly saved
+        let isAdminRole = false;
+        if (roleId) {
+            const rr = await getPool().query(`SELECT "RoleCode", "RoleName" FROM "Roles" WHERE "RoleID" = $1`, [Number(roleId)]);
+            const code = String(rr.rows[0]?.RoleCode || rr.rows[0]?.RoleName || '').toUpperCase();
+            isAdminRole = code.includes('ADMIN');
+        } else if (userId) {
+            const ur = await getPool().query(`
+                SELECT r."RoleCode", u."Role"
+                FROM "Users" u LEFT JOIN "Roles" r ON r."RoleID" = u."RoleID"
+                WHERE u."UserID" = $1
+            `, [Number(userId)]);
+            const code = String(ur.rows[0]?.RoleCode || ur.rows[0]?.Role || '').toUpperCase();
+            isAdminRole = code.includes('ADMIN');
+        }
+
+        return this.TOP_MODULES.map(m => ({
+            ModuleKey: m.ModuleKey,
+            ModuleName: m.ModuleName,
+            HasAccess: saved.has(m.ModuleKey)
+                ? saved.get(m.ModuleKey)
+                : (isAdminRole ? true : m.ModuleKey !== 'admin')
+        }));
+    }
+
+    static async saveModuleAccess({ userId, roleId = null, modules = [] }) {
+        if (!userId) throw new Error('Please select a User.');
+        await this.ensureModuleAccessTable();
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            for (const m of modules) {
+                if (!m?.ModuleKey) continue;
+                await client.query(`
+                    INSERT INTO "UserModuleAccess" ("RoleID", "UserID", "ModuleKey", "HasAccess", "ModifiedDate")
+                    VALUES ($1, $2, $3, $4, NOW())
+                    ON CONFLICT ("UserID", "ModuleKey")
+                    DO UPDATE SET
+                        "RoleID" = EXCLUDED."RoleID",
+                        "HasAccess" = EXCLUDED."HasAccess",
+                        "ModifiedDate" = NOW()
+                `, [roleId ? Number(roleId) : null, Number(userId), String(m.ModuleKey), toBool(m.HasAccess, false)]);
+            }
+            await client.query('COMMIT');
+            return await this.getModuleAccess(userId, roleId);
+        } catch (err) {
+            await client.query('ROLLBACK');
+            throw err;
+        } finally {
+            client.release();
+        }
+    }
+
+    static async getAllowedModuleKeys(userId, roleId = null) {
+        const list = await this.getModuleAccess(userId, roleId);
+        const allowed = list.filter(m => m.HasAccess).map(m => m.ModuleKey);
+        return allowed.length ? allowed : ['master'];
+    }
 }
 
 module.exports = SecurityModel;

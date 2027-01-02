@@ -1,4 +1,5 @@
 const { getPool } = require('../config/database');
+const { resolveScope, buildScopeConditions } = require('../utils/requestContext');
 
 class OpeningBalanceModel {
     static async query(sqlString, params = []) {
@@ -17,6 +18,9 @@ class OpeningBalanceModel {
     }
 
     static async getAll() {
+        const params = [];
+        const conds = buildScopeConditions('ob', params);
+        const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
         const result = await getPool().query(`
             SELECT
                 ob."OpeningBalanceID",
@@ -25,6 +29,12 @@ class OpeningBalanceModel {
                 ai."AccountName",
                 ai."GroupID",
                 ag."GroupName",
+                ob."FirmID",
+                ob."BranchID",
+                ob."FinancialYearID",
+                f."TradeName" AS "FirmName",
+                b."Name" AS "BranchName",
+                fy."YearCode" AS "YearCode",
                 ob."OpeningBalance",
                 ob."BalanceType",
                 ob."FinancialYear",
@@ -35,8 +45,12 @@ class OpeningBalanceModel {
             FROM opening_balance ob
             INNER JOIN "AccountInfo" ai ON ob."AccountID" = ai."AccountID"
             LEFT JOIN "AccountGroups" ag ON ai."GroupID" = ag."GroupID"
+            LEFT JOIN "Firms" f ON ob."FirmID" = f."FirmID"
+            LEFT JOIN "Branches" b ON ob."BranchID" = b."BranchID"
+            LEFT JOIN "FinancialYears" fy ON ob."FinancialYearID" = fy."FinancialYearID"
+            ${where}
             ORDER BY ai."AccountCode"
-        `);
+        `, params);
         return result.rows;
     }
 
@@ -49,6 +63,12 @@ class OpeningBalanceModel {
                 ai."AccountName",
                 ai."GroupID",
                 ag."GroupName",
+                ob."FirmID",
+                ob."BranchID",
+                ob."FinancialYearID",
+                f."TradeName" AS "FirmName",
+                b."Name" AS "BranchName",
+                fy."YearCode" AS "YearCode",
                 ob."OpeningBalance",
                 ob."BalanceType",
                 ob."FinancialYear",
@@ -59,6 +79,9 @@ class OpeningBalanceModel {
             FROM opening_balance ob
             INNER JOIN "AccountInfo" ai ON ob."AccountID" = ai."AccountID"
             LEFT JOIN "AccountGroups" ag ON ai."GroupID" = ag."GroupID"
+            LEFT JOIN "Firms" f ON ob."FirmID" = f."FirmID"
+            LEFT JOIN "Branches" b ON ob."BranchID" = b."BranchID"
+            LEFT JOIN "FinancialYears" fy ON ob."FinancialYearID" = fy."FinancialYearID"
             WHERE ob."OpeningBalanceID" = $1
         `, [id]);
         return result.rows[0];
@@ -88,13 +111,15 @@ class OpeningBalanceModel {
 
     static async create(data) {
         const { AccountID, OpeningBalance, BalanceType, FinancialYear } = data;
+        const scope = resolveScope(data);
         const result = await getPool().query(`
             INSERT INTO opening_balance (
-                "AccountID", "OpeningBalance", "BalanceType", "FinancialYear", "IsPosted", "CreatedDate"
+                "AccountID", "OpeningBalance", "BalanceType", "FinancialYear",
+                "FirmID", "BranchID", "FinancialYearID", "IsPosted", "CreatedDate"
             )
-            VALUES ($1, $2, $3, $4, FALSE, NOW())
+            VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE, NOW())
             RETURNING "OpeningBalanceID" AS id
-        `, [AccountID, OpeningBalance, BalanceType, FinancialYear]);
+        `, [AccountID, OpeningBalance, BalanceType, FinancialYear, scope.FirmID, scope.BranchID, scope.FinancialYearID]);
 
         const newId = result.rows[0]?.id;
         if (newId) {
@@ -105,6 +130,7 @@ class OpeningBalanceModel {
 
     static async update(id, data) {
         const { OpeningBalance, BalanceType, FinancialYear } = data;
+        const scope = resolveScope(data);
         const pool = getPool();
 
         const checkResult = await pool.query(
@@ -121,9 +147,12 @@ class OpeningBalanceModel {
                 "OpeningBalance" = $1,
                 "BalanceType" = $2,
                 "FinancialYear" = $3,
+                "FirmID" = COALESCE($4, "FirmID"),
+                "BranchID" = COALESCE($5, "BranchID"),
+                "FinancialYearID" = COALESCE($6, "FinancialYearID"),
                 "ModifiedDate" = NOW()
-            WHERE "OpeningBalanceID" = $4
-        `, [OpeningBalance, BalanceType, FinancialYear, id]);
+            WHERE "OpeningBalanceID" = $7
+        `, [OpeningBalance, BalanceType, FinancialYear, scope.FirmID, scope.BranchID, scope.FinancialYearID, id]);
 
         return await this.getById(id);
     }

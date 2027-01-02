@@ -133,6 +133,7 @@ export class SidebarComponent implements OnChanges {
           icon: 'bi-cart3',
           expanded: true,
           items: [
+            { id: 'sales-quotation', label: 'Sales Quotation', icon: 'bi-file-earmark-ruled', route: '/sales/quotation' },
             { id: 'sales-order', label: 'Sales Orders', icon: 'bi-file-earmark-check', route: '/sales/order' },
             { id: 'delivery-challan', label: 'Delivery Challans (DC)', icon: 'bi-truck', route: '/sales/challan' },
             { id: 'sales-invoice', label: 'Sales Invoices', icon: 'bi-receipt', route: '/sales/invoice' },
@@ -171,7 +172,13 @@ export class SidebarComponent implements OnChanges {
           icon: 'bi-journal-plus',
           expanded: true,
           items: [
-            { id: 'vouchers', label: 'Accounting Vouchers', icon: 'bi-journal-text', route: '/vouchers' },
+            { id: 'fin-receipt', label: 'Receipt', icon: 'bi-cash-coin', route: '/finance/receipt' },
+            { id: 'fin-payment', label: 'Payment', icon: 'bi-credit-card', route: '/finance/payment' },
+            { id: 'fin-contra', label: 'Contra', icon: 'bi-arrow-left-right', route: '/finance/contra' },
+            { id: 'fin-journal', label: 'Journal', icon: 'bi-journal-check', route: '/finance/journal' },
+            { id: 'fin-credit-note', label: 'Credit Note', icon: 'bi-file-earmark-minus', route: '/finance/credit-note' },
+            { id: 'fin-debit-note', label: 'Debit Note', icon: 'bi-file-earmark-plus', route: '/finance/debit-note' },
+            { id: 'vouchers', label: 'All Vouchers', icon: 'bi-journal-text', route: '/vouchers' },
             { id: 'opening-balance', label: 'Account Opening Balance', icon: 'bi-wallet2', route: '/opening-balance' }
           ]
         },
@@ -219,6 +226,7 @@ export class SidebarComponent implements OnChanges {
             { id: 'user-access', label: 'User Access & Credentials', icon: 'bi-person-lock', route: '/admin/user-access' },
             { id: 'change-password', label: 'Change Password', icon: 'bi-key', route: '/change-password' },
             { id: 'roles', label: 'Security Roles', icon: 'bi-shield-check', route: '/admin/roles' },
+            { id: 'module-access', label: 'Module Access Control', icon: 'bi-grid-1x2', route: '/admin/module-access' },
             { id: 'permissions', label: 'Role Permission Matrix', icon: 'bi-key', route: '/admin/permissions' },
             { id: 'audit-logs', label: 'Audit Trail & Logs', icon: 'bi-clock-history', route: '/admin/audit-logs' }
           ]

@@ -131,6 +131,8 @@ export class SalesReturnComponent implements OnInit {
     { key: 'Reason', label: 'Reason', width: '155px' },
     { key: 'TaxAmount', label: 'GST (₹)', type: 'currency', width: '100px' },
     { key: 'NetAmount', label: 'CN Amt (₹)', type: 'currency', width: '120px' },
+    { key: 'BranchName', label: 'Branch', width: '105px' },
+    { key: 'YearCode', label: 'Year', width: '90px' },
     { key: 'Status', label: 'Status', type: 'status', width: '85px' }
   ];
 

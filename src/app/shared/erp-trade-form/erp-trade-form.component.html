@@ -14,10 +14,13 @@
     (closeClick)="closeClick.emit()">
   </app-dss-toolbar>
 
-  <!-- Right corner red/teal doc badge -->
+  <!-- Active Firm/Branch/Year scope + right corner doc badge -->
   <div class="erp-badge-strip">
-    <span class="badge-kind">{{ badgeLabel }}</span>
-    <span *ngIf="header.Status" class="badge-status">{{ header.Status }}</span>
+    <span *ngIf="activeScopeLabel" class="badge-scope"><i class="bi bi-building"></i> {{ activeScopeLabel }}</span>
+    <span class="badge-right">
+      <span class="badge-kind">{{ badgeLabel }}</span>
+      <span *ngIf="header.Status" class="badge-status">{{ header.Status }}</span>
+    </span>
   </div>
 
   <!-- ERP HEADER GRID (Soft Cream Tint matching reference screenshot) -->

@@ -1,11 +1,35 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { BehaviorSubject, Observable } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class SecurityService {
   private apiUrl = '/api/security';
+  private moduleAccessChangedSubject = new BehaviorSubject<number>(0);
+  moduleAccessChanged$ = this.moduleAccessChangedSubject.asObservable();
+
   constructor(private http: HttpClient) {}
+
+  notifyModuleAccessChanged(): void {
+    this.moduleAccessChangedSubject.next(Date.now());
+  }
+
+  getModuleAccess(userId: number, roleId?: number | null): Observable<any> {
+    let params = new HttpParams().set('userId', String(userId));
+    if (roleId) params = params.set('roleId', String(roleId));
+    return this.http.get<any>(`${this.apiUrl}/module-access`, { params });
+  }
+
+  saveModuleAccess(payload: { userId: number; roleId?: number | null; modules: { ModuleKey: string; HasAccess: boolean }[] }): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/module-access`, payload);
+  }
+
+  getMyModules(userId?: number | null, roleId?: number | null): Observable<any> {
+    let params = new HttpParams();
+    if (userId) params = params.set('userId', String(userId));
+    if (roleId) params = params.set('roleId', String(roleId));
+    return this.http.get<any>(`${this.apiUrl}/my-modules`, { params });
+  }
 
   getRoles(): Observable<any> { return this.http.get<any>(`${this.apiUrl}/roles`); }
   createRole(data: any): Observable<any> { return this.http.post<any>(`${this.apiUrl}/roles`, data); }

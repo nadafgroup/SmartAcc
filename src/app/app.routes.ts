@@ -10,6 +10,10 @@ export const routes: Routes = [
     loadComponent: () => import('./components/auth/forgot-password.component').then((m) => m.ForgotPasswordComponent)
   },
   {
+    path: 'select-organization',
+    loadComponent: () => import('./components/auth/select-organization.component').then((m) => m.SelectOrganizationComponent)
+  },
+  {
     path: '',
     component: LayoutComponent,
     children: [
@@ -66,10 +70,40 @@ export const routes: Routes = [
         path: 'tax-rates',
         loadComponent: () => import('./components/tax-rates/tax-rates.component').then((m) => m.TaxRatesComponent)
       },
-      // Data Entry (Vouchers & Purchase)
+      // Data Entry (Vouchers, Finance Notes & Purchase)
       {
         path: 'vouchers',
         loadComponent: () => import('./components/vouchers/vouchers.component').then((m) => m.VouchersComponent)
+      },
+      {
+        path: 'finance/receipt',
+        data: { voucherType: 'Receipt' },
+        loadComponent: () => import('./components/vouchers/vouchers.component').then((m) => m.VouchersComponent)
+      },
+      {
+        path: 'finance/payment',
+        data: { voucherType: 'Payment' },
+        loadComponent: () => import('./components/vouchers/vouchers.component').then((m) => m.VouchersComponent)
+      },
+      {
+        path: 'finance/contra',
+        data: { voucherType: 'Contra' },
+        loadComponent: () => import('./components/vouchers/vouchers.component').then((m) => m.VouchersComponent)
+      },
+      {
+        path: 'finance/journal',
+        data: { voucherType: 'Journal' },
+        loadComponent: () => import('./components/vouchers/vouchers.component').then((m) => m.VouchersComponent)
+      },
+      {
+        path: 'finance/credit-note',
+        data: { noteType: 'CreditNote' },
+        loadComponent: () => import('./components/finance/finance-note.component').then((m) => m.FinanceNoteComponent)
+      },
+      {
+        path: 'finance/debit-note',
+        data: { noteType: 'DebitNote' },
+        loadComponent: () => import('./components/finance/finance-note.component').then((m) => m.FinanceNoteComponent)
       },
       {
         path: 'purchase/order',
@@ -92,6 +126,10 @@ export const routes: Routes = [
         loadComponent: () => import('./components/purchase/other-purchase.component').then((m) => m.OtherPurchaseComponent)
       },
       // Sales (Trading & Non-Trading)
+      {
+        path: 'sales/quotation',
+        loadComponent: () => import('./components/sales/sales-quotation.component').then((m) => m.SalesQuotationComponent)
+      },
       {
         path: 'sales/order',
         loadComponent: () => import('./components/sales/sales-order.component').then((m) => m.SalesOrderComponent)
@@ -173,6 +211,10 @@ export const routes: Routes = [
       {
         path: 'admin/permissions',
         loadComponent: () => import('./components/admin/role-permissions.component').then((m) => m.RolePermissionsComponent)
+      },
+      {
+        path: 'admin/module-access',
+        loadComponent: () => import('./components/admin/module-access.component').then((m) => m.ModuleAccessComponent)
       },
       {
         path: 'admin/user-access',

@@ -4,6 +4,7 @@ const { recalcPOStatus, recalcInwardStatus } = require('./PurchaseCycleModel');
 const { adjustBatchStock } = require('./BatchStockHelper');
 const { computeLineErp, computeHeaderErpTotals, persistHeaderErp, persistLineErp, saveCharges, getCharges, deleteCharges } = require('./ErpCalcHelper');
 const { buildPostingLines } = require('./AccountPostingHelper');
+const { resolveScope, buildScopeConditions } = require('../utils/requestContext');
 
 class PurchaseInvoiceModel {
     static async getNextInvoiceNo() {
@@ -14,17 +15,25 @@ class PurchaseInvoiceModel {
     }
 
     static async getAll() {
+        const params = [];
+        const conds = buildScopeConditions('p', params);
+        const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
         const res = await getPool().query(`
             SELECT p.*,
                    ai."AccountName" AS "SupplierName",
                    ai."AccountCode" AS "SupplierCode",
                    f."TradeName" AS "FirmName",
+                   b."Name" AS "BranchName",
+                   fy."YearCode" AS "YearCode",
                    (SELECT COUNT(*) FROM "PurchaseInvoiceItems" pi WHERE pi."PurchaseID" = p."PurchaseID") AS "ItemCount"
             FROM "PurchaseInvoices" p
             INNER JOIN "AccountInfo" ai ON p."SupplierAccountID" = ai."AccountID"
             LEFT JOIN "Firms" f ON p."FirmID" = f."FirmID"
+            LEFT JOIN "Branches" b ON p."BranchID" = b."BranchID"
+            LEFT JOIN "FinancialYears" fy ON p."FinancialYearID" = fy."FinancialYearID"
+            ${where}
             ORDER BY p."InvoiceDate" DESC, p."PurchaseID" DESC
-        `);
+        `, params);
         return res.rows;
     }
 
@@ -81,6 +90,7 @@ class PurchaseInvoiceModel {
         });
 
         const totals = computeHeaderErpTotals(data, normalized.map(n => n.erp), data.charges || []);
+        const scope = resolveScope(data);
         const invoiceNo = data.InvoiceNo?.trim() || await this.getNextInvoiceNo();
         const refType = data.RefType || (normalized.some(i => i.SourceInwardItemID) ? 'Inward' : (normalized.some(i => i.SourcePOItemID) ? 'PO' : 'Direct'));
 
@@ -98,7 +108,7 @@ class PurchaseInvoiceModel {
                 RETURNING "PurchaseID"
             `, [
                 invoiceNo, data.InvoiceDate, Number(data.SupplierAccountID),
-                data.FirmID || null, data.BranchID || null, data.FinancialYearID || null,
+                scope.FirmID, scope.BranchID, scope.FinancialYearID,
                 data.BillNo || '', data.BillDate || data.InvoiceDate,
                 totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, totals.roundOff, totals.netAmount,
                 data.PaymentMode || 'Credit', data.Status || 'Posted', data.Remarks || '', data.CreatedBy || 'Admin',
@@ -170,9 +180,9 @@ class PurchaseInvoiceModel {
                     VoucherNo: `PUR-${invoiceNo}`,
                     VoucherDate: data.InvoiceDate,
                     VoucherType: 'Purchase',
-                    FirmID: data.FirmID || null,
-                    BranchID: data.BranchID || null,
-                    FinancialYearID: data.FinancialYearID || null,
+                    FirmID: scope.FirmID,
+                    BranchID: scope.BranchID,
+                    FinancialYearID: scope.FinancialYearID,
                     ReferenceNo: invoiceNo,
                     Narration: `Auto-posted from Purchase Invoice ${invoiceNo}${data.RefNo ? ' [Ref: ' + data.RefNo + ']' : ''}${data.BillNo ? ' (Bill ' + data.BillNo + ')' : ''}`,
                     lines

@@ -5,6 +5,8 @@
     [sidebarOpen]="sidebarOpen"
     [financialYears]="financialYears"
     [selectedYear]="selectedYear"
+    [orgBranchName]="orgBranchName"
+    [orgFirmName]="orgFirmName"
     (menuSelected)="onMenuSelected($event)"
     (yearChanged)="onYearChanged($event)"
     (toggleSidebar)="onToggleSidebar()"
@@ -62,7 +64,7 @@
         <button
           type="button"
           class="workspace-card"
-          *ngFor="let ws of workspaces"
+          *ngFor="let ws of visibleWorkspaces"
           [class.active]="activeMenu === ws.id"
           (click)="onMenuSelected(ws.id)">
           <div class="ws-icon">

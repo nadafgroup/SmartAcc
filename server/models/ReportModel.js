@@ -1,4 +1,5 @@
 const { getPool } = require('../config/database');
+const { buildScopeConditions } = require('../utils/requestContext');
 
 const round2 = (n) => Number((Number(n) || 0).toFixed(2));
 
@@ -27,19 +28,27 @@ function isTradingGroup(row) {
 class ReportModel {
     static async getDashboardStats() {
         const pool = getPool();
+        const vParams = [];
+        const vConds = buildScopeConditions('', vParams);
+        const vWhere = vConds.length ? `WHERE ${vConds.join(' AND ')}` : '';
+        const pParams = [];
+        const pConds = buildScopeConditions('', pParams);
+        const pWhere = pConds.length ? `WHERE ${pConds.join(' AND ')}` : '';
+
         const [acc, grp, prd, vch, pur, sum, recent] = await Promise.all([
             pool.query(`SELECT COUNT(*) AS cnt FROM "AccountInfo" WHERE "IsActive" = TRUE`),
             pool.query(`SELECT COUNT(*) AS cnt FROM "AccountGroups" WHERE "IsActive" = TRUE`),
             pool.query(`SELECT COUNT(*) AS cnt, COALESCE(SUM("Price" * "StockQuantity"), 0) AS stock_val FROM "Products" WHERE "IsActive" = TRUE`),
-            pool.query(`SELECT COUNT(*) AS cnt, COALESCE(SUM("TotalDebit"), 0) AS total_vol FROM "Vouchers"`),
-            pool.query(`SELECT COUNT(*) AS cnt, COALESCE(SUM("NetAmount"), 0) AS total_pur FROM "PurchaseInvoices"`),
+            pool.query(`SELECT COUNT(*) AS cnt, COALESCE(SUM("TotalDebit"), 0) AS total_vol FROM "Vouchers" ${vWhere}`, vParams),
+            pool.query(`SELECT COUNT(*) AS cnt, COALESCE(SUM("NetAmount"), 0) AS total_pur FROM "PurchaseInvoices" ${pWhere}`, pParams),
             pool.query(`SELECT COUNT(*) AS cnt FROM "Firms" WHERE "IsActive" = TRUE`),
             pool.query(`
                 SELECT "VoucherID", "VoucherNo", "VoucherDate", "VoucherType", "Narration", "TotalDebit", "TotalCredit", "Status"
                 FROM "Vouchers"
+                ${vWhere}
                 ORDER BY "VoucherDate" DESC, "VoucherID" DESC
                 LIMIT 8
-            `)
+            `, vParams)
         ]);
 
         return {
@@ -62,6 +71,7 @@ class ReportModel {
         if (from) { params.push(from); conds.push(`v."VoucherDate" >= $${params.length}`); }
         if (to)   { params.push(to);   conds.push(`v."VoucherDate" <= $${params.length}`); }
         if (type) { params.push(type); conds.push(`v."VoucherType" = $${params.length}`); }
+        conds.push(...buildScopeConditions('v', params));
         const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
 
         const res = await getPool().query(`
@@ -86,9 +96,10 @@ class ReportModel {
                     WHEN si."SaleID" IS NOT NULL THEN 'SalesInvoice'
                     WHEN sr."ReturnID" IS NOT NULL THEN 'SalesReturn'
                     WHEN os."OtherSaleID" IS NOT NULL THEN 'OtherSale'
+                    WHEN fn."NoteID" IS NOT NULL THEN fn."NoteType"
                     ELSE 'Voucher'
                 END AS "SourceDocType",
-                COALESCE(pi."PurchaseID", pr."ReturnID", op."OtherPurchaseID", si."SaleID", sr."ReturnID", os."OtherSaleID", v."VoucherID") AS "SourceDocID",
+                COALESCE(pi."PurchaseID", pr."ReturnID", op."OtherPurchaseID", si."SaleID", sr."ReturnID", os."OtherSaleID", fn."NoteID", v."VoucherID") AS "SourceDocID",
                 CASE
                     WHEN pi."PurchaseID" IS NOT NULL THEN '/purchase/invoice'
                     WHEN pr."ReturnID" IS NOT NULL THEN '/purchase/return'
@@ -96,6 +107,8 @@ class ReportModel {
                     WHEN si."SaleID" IS NOT NULL THEN '/sales/invoice'
                     WHEN sr."ReturnID" IS NOT NULL THEN '/sales/return'
                     WHEN os."OtherSaleID" IS NOT NULL THEN '/sales/other'
+                    WHEN fn."NoteType" = 'CreditNote' THEN '/finance/credit-note'
+                    WHEN fn."NoteType" = 'DebitNote' THEN '/finance/debit-note'
                     ELSE '/vouchers'
                 END AS "SourceRoute"
             FROM "Vouchers" v
@@ -108,6 +121,7 @@ class ReportModel {
             LEFT JOIN "SalesInvoices" si ON si."VoucherID" = v."VoucherID"
             LEFT JOIN "SalesReturns" sr ON sr."VoucherID" = v."VoucherID"
             LEFT JOIN "OtherSales" os ON os."VoucherID" = v."VoucherID"
+            LEFT JOIN "FinanceNotes" fn ON fn."VoucherID" = v."VoucherID"
             ${where}
             ORDER BY v."VoucherDate" ASC, v."VoucherID" ASC, vl."LineNo" ASC
         `, params);
@@ -138,12 +152,15 @@ class ReportModel {
         let openingSigned = (account.BalanceType === 'Cr' ? -1 : 1) * Number(account.OpeningBalance || 0);
 
         if (from) {
+            const priorParams = [Number(accountId), from];
+            const priorScope = buildScopeConditions('v', priorParams);
+            const priorScopeSql = priorScope.length ? ` AND ${priorScope.join(' AND ')}` : '';
             const priorRes = await pool.query(`
                 SELECT COALESCE(SUM(vl."DebitAmount" - vl."CreditAmount"), 0) AS prior_net
                 FROM "VoucherLines" vl
                 INNER JOIN "Vouchers" v ON vl."VoucherID" = v."VoucherID"
-                WHERE vl."AccountID" = $1 AND v."VoucherDate" < $2
-            `, [Number(accountId), from]);
+                WHERE vl."AccountID" = $1 AND v."VoucherDate" < $2 ${priorScopeSql}
+            `, priorParams);
             openingSigned += Number(priorRes.rows[0].prior_net || 0);
         }
 
@@ -151,6 +168,8 @@ class ReportModel {
         let dateFilter = '';
         if (from) { params.push(from); dateFilter += ` AND v."VoucherDate" >= $${params.length}`; }
         if (to)   { params.push(to);   dateFilter += ` AND v."VoucherDate" <= $${params.length}`; }
+        const scopeConds = buildScopeConditions('v', params);
+        if (scopeConds.length) dateFilter += ` AND ${scopeConds.join(' AND ')}`;
 
         const txRes = await pool.query(`
             SELECT
@@ -169,9 +188,10 @@ class ReportModel {
                     WHEN si."SaleID" IS NOT NULL THEN 'SalesInvoice'
                     WHEN sr."ReturnID" IS NOT NULL THEN 'SalesReturn'
                     WHEN os."OtherSaleID" IS NOT NULL THEN 'OtherSale'
+                    WHEN fn."NoteID" IS NOT NULL THEN fn."NoteType"
                     ELSE 'Voucher'
                 END AS "SourceDocType",
-                COALESCE(pi."PurchaseID", pr."ReturnID", op."OtherPurchaseID", si."SaleID", sr."ReturnID", os."OtherSaleID", v."VoucherID") AS "SourceDocID",
+                COALESCE(pi."PurchaseID", pr."ReturnID", op."OtherPurchaseID", si."SaleID", sr."ReturnID", os."OtherSaleID", fn."NoteID", v."VoucherID") AS "SourceDocID",
                 CASE
                     WHEN pi."PurchaseID" IS NOT NULL THEN '/purchase/invoice'
                     WHEN pr."ReturnID" IS NOT NULL THEN '/purchase/return'
@@ -179,6 +199,8 @@ class ReportModel {
                     WHEN si."SaleID" IS NOT NULL THEN '/sales/invoice'
                     WHEN sr."ReturnID" IS NOT NULL THEN '/sales/return'
                     WHEN os."OtherSaleID" IS NOT NULL THEN '/sales/other'
+                    WHEN fn."NoteType" = 'CreditNote' THEN '/finance/credit-note'
+                    WHEN fn."NoteType" = 'DebitNote' THEN '/finance/debit-note'
                     ELSE '/vouchers'
                 END AS "SourceRoute"
             FROM "VoucherLines" vl
@@ -189,6 +211,7 @@ class ReportModel {
             LEFT JOIN "SalesInvoices" si ON si."VoucherID" = v."VoucherID"
             LEFT JOIN "SalesReturns" sr ON sr."VoucherID" = v."VoucherID"
             LEFT JOIN "OtherSales" os ON os."VoucherID" = v."VoucherID"
+            LEFT JOIN "FinanceNotes" fn ON fn."VoucherID" = v."VoucherID"
             WHERE vl."AccountID" = $1 ${dateFilter}
             ORDER BY v."VoucherDate" ASC, v."VoucherID" ASC, vl."LineNo" ASC
         `, params);
@@ -236,6 +259,8 @@ class ReportModel {
             periodConds.push(`v."VoucherDate" <= $${params.length}`);
         }
         const periodCond = periodConds.length ? periodConds.join(' AND ') : 'TRUE';
+        const tbScopeConds = buildScopeConditions('v', params);
+        const tbScopeWhere = tbScopeConds.length ? `WHERE ${tbScopeConds.join(' AND ')}` : '';
 
         const res = await getPool().query(`
             SELECT
@@ -263,6 +288,7 @@ class ReportModel {
                     COALESCE(SUM(CASE WHEN ${periodCond} THEN vl."CreditAmount" ELSE 0 END), 0) AS "PeriodCredit"
                 FROM "VoucherLines" vl
                 INNER JOIN "Vouchers" v ON vl."VoucherID" = v."VoucherID"
+                ${tbScopeWhere}
                 GROUP BY vl."AccountID"
             ) mv ON mv."AccountID" = ai."AccountID"
             WHERE ai."IsActive" = TRUE
@@ -567,6 +593,7 @@ class ReportModel {
         const dateConds = [];
         if (from) { params.push(from); dateConds.push(`pur."InvoiceDate" >= $${params.length}`); }
         if (to)   { params.push(to);   dateConds.push(`pur."InvoiceDate" <= $${params.length}`); }
+        dateConds.push(...buildScopeConditions('pur', params));
         const qtyExpr = dateConds.length
             ? `COALESCE(SUM(CASE WHEN ${dateConds.join(' AND ')} THEN pi."Quantity" ELSE 0 END), 0)`
             : `COALESCE(SUM(pi."Quantity"), 0)`;

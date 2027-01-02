@@ -93,6 +93,8 @@ export class SalesOrderComponent implements OnInit {
     { key: 'SubTotal', label: 'Taxable (₹)', type: 'currency', width: '115px' },
     { key: 'TaxAmount', label: 'GST (₹)', type: 'currency', width: '100px' },
     { key: 'NetAmount', label: 'Order Amt (₹)', type: 'currency', width: '125px' },
+    { key: 'BranchName', label: 'Branch', width: '105px' },
+    { key: 'YearCode', label: 'Year', width: '90px' },
     { key: 'Status', label: 'Status', type: 'badge', width: '100px' }
   ];
 

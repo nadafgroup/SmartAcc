@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ReportService } from '../../services/report.service';
 import { FinancialYearService } from '../../services/financial-year.service';
+import { WorkspaceContextService } from '../../services/workspace-context.service';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -239,7 +240,8 @@ export class TrialBalanceReportComponent implements OnInit, OnDestroy {
     private reportService: ReportService,
     private fyService: FinancialYearService,
     private route: ActivatedRoute,
-    private router: Router
+    private router: Router,
+    private workspaceCtx: WorkspaceContextService
   ) {}
 
   get grandTotal(): number {
@@ -323,7 +325,7 @@ export class TrialBalanceReportComponent implements OnInit, OnDestroy {
     window.open(url, '_blank');
   }
 
-  exportPdf(): void { window.open(`/api/print/trial-balance/pdf?from=${this.from}&to=${this.to}`, '_blank'); }
-  exportExcel(): void { window.open(`/api/print/trial-balance/excel?from=${this.from}&to=${this.to}`, '_blank'); }
+  exportPdf(): void { window.open(this.workspaceCtx.appendScopeParams(`/api/print/trial-balance/pdf?from=${this.from}&to=${this.to}`), '_blank'); }
+  exportExcel(): void { window.open(this.workspaceCtx.appendScopeParams(`/api/print/trial-balance/excel?from=${this.from}&to=${this.to}`), '_blank'); }
   print(): void { window.print(); }
 }

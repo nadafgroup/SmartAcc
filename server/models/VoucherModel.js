@@ -1,4 +1,5 @@
 const { getPool } = require('../config/database');
+const { resolveScope, buildScopeConditions } = require('../utils/requestContext');
 
 class VoucherModel {
     static async getNextVoucherNo(voucherType) {
@@ -10,7 +11,9 @@ class VoucherModel {
             Purchase: 'PURC',
             Sales: 'SALE',
             PurchaseReturn: 'PRTN',
-            SalesReturn: 'SRTN'
+            SalesReturn: 'SRTN',
+            CreditNote: 'CN',
+            DebitNote: 'DN'
         };
         const prefix = prefixMap[voucherType] || 'VCH';
         const year = new Date().getFullYear();
@@ -37,15 +40,18 @@ class VoucherModel {
             params.push(filters.to);
             conditions.push(`v."VoucherDate" <= $${params.length}`);
         }
+        conditions.push(...buildScopeConditions('v', params));
         const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
         const res = await getPool().query(`
             SELECT v.*,
                    f."TradeName" AS "FirmName",
                    b."Name" AS "BranchName",
+                   fy."YearCode" AS "YearCode",
                    (SELECT COUNT(*) FROM "VoucherLines" vl WHERE vl."VoucherID" = v."VoucherID") AS "LineCount"
             FROM "Vouchers" v
             LEFT JOIN "Firms" f ON v."FirmID" = f."FirmID"
             LEFT JOIN "Branches" b ON v."BranchID" = b."BranchID"
+            LEFT JOIN "FinancialYears" fy ON v."FinancialYearID" = fy."FinancialYearID"
             ${where}
             ORDER BY v."VoucherDate" DESC, v."VoucherID" DESC
         `, params);
@@ -55,10 +61,11 @@ class VoucherModel {
     static async getById(id) {
         const pool = getPool();
         const vRes = await pool.query(`
-            SELECT v.*, f."TradeName" AS "FirmName", b."Name" AS "BranchName"
+            SELECT v.*, f."TradeName" AS "FirmName", b."Name" AS "BranchName", fy."YearCode" AS "YearCode"
             FROM "Vouchers" v
             LEFT JOIN "Firms" f ON v."FirmID" = f."FirmID"
             LEFT JOIN "Branches" b ON v."BranchID" = b."BranchID"
+            LEFT JOIN "FinancialYears" fy ON v."FinancialYearID" = fy."FinancialYearID"
             WHERE v."VoucherID" = $1
         `, [id]);
         if (vRes.rows.length === 0) return null;
@@ -107,6 +114,7 @@ class VoucherModel {
 
     static async create(data, existingClient = null) {
         const { normalized, totalDebit, totalCredit } = this.validateLines(data.lines);
+        const scope = resolveScope(data);
         const voucherNo = data.VoucherNo?.trim() || await this.getNextVoucherNo(data.VoucherType);
         const client = existingClient || await getPool().connect();
         const ownTx = !existingClient;
@@ -124,9 +132,9 @@ class VoucherModel {
                 voucherNo,
                 data.VoucherDate,
                 data.VoucherType,
-                data.FirmID || null,
-                data.BranchID || null,
-                data.FinancialYearID || null,
+                scope.FirmID,
+                scope.BranchID,
+                scope.FinancialYearID,
                 data.ReferenceNo || '',
                 data.Narration || '',
                 totalDebit,
@@ -156,6 +164,7 @@ class VoucherModel {
 
     static async update(id, data) {
         const { normalized, totalDebit, totalCredit } = this.validateLines(data.lines);
+        const scope = resolveScope(data);
         const client = await getPool().connect();
         try {
             await client.query('BEGIN');
@@ -164,9 +173,9 @@ class VoucherModel {
                 SET "VoucherNo" = $2,
                     "VoucherDate" = $3,
                     "VoucherType" = $4,
-                    "FirmID" = $5,
-                    "BranchID" = $6,
-                    "FinancialYearID" = $7,
+                    "FirmID" = COALESCE($5, "FirmID"),
+                    "BranchID" = COALESCE($6, "BranchID"),
+                    "FinancialYearID" = COALESCE($7, "FinancialYearID"),
                     "ReferenceNo" = $8,
                     "Narration" = $9,
                     "TotalDebit" = $10,
@@ -179,9 +188,9 @@ class VoucherModel {
                 data.VoucherNo,
                 data.VoucherDate,
                 data.VoucherType,
-                data.FirmID || null,
-                data.BranchID || null,
-                data.FinancialYearID || null,
+                scope.FirmID,
+                scope.BranchID,
+                scope.FinancialYearID,
                 data.ReferenceNo || '',
                 data.Narration || '',
                 totalDebit,
