@@ -16,6 +16,7 @@ export class BranchTradeService {
     return this.http.get<any>('/api/branch-sales/pending-items', { params });
   }
   createSale(data: any): Observable<any> { return this.http.post<any>('/api/branch-sales', data); }
+  updateSale(id: number, data: any): Observable<any> { return this.http.put<any>(`/api/branch-sales/${id}`, data); }
   deleteSale(id: number): Observable<any> { return this.http.delete<any>(`/api/branch-sales/${id}`); }
 
   // Branch Purchases (Receive IN)
@@ -23,5 +24,6 @@ export class BranchTradeService {
   getPurchaseById(id: number): Observable<any> { return this.http.get<any>(`/api/branch-purchases/${id}`); }
   getNextPurchaseNo(): Observable<any> { return this.http.get<any>('/api/branch-purchases/next-no'); }
   createPurchase(data: any): Observable<any> { return this.http.post<any>('/api/branch-purchases', data); }
+  updatePurchase(id: number, data: any): Observable<any> { return this.http.put<any>(`/api/branch-purchases/${id}`, data); }
   deletePurchase(id: number): Observable<any> { return this.http.delete<any>(`/api/branch-purchases/${id}`); }
 }

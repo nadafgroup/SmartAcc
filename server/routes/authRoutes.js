@@ -4,6 +4,7 @@ const router = express.Router();
 const { getPool } = require('../config/database');
 const UserModel = require('../models/UserModel');
 const SecurityModel = require('../models/SecurityModel');
+const { decodeAuthToken, resolveUserRole } = require('../utils/permissionMiddleware');
 const { hashPassword, verifyPassword } = require('../utils/password');
 
 const clientIp = (req) => (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').toString().split(',')[0].trim();
@@ -113,6 +114,29 @@ router.post('/login', async (req, res) => {
     } catch (err) {
         console.error('Login error:', err);
         res.status(500).json({ success: false, message: 'Error during login', error: err.message });
+    }
+});
+
+router.get('/my-permissions', async (req, res) => {
+    try {
+        const decoded = decodeAuthToken(req);
+        if (!decoded) return res.status(401).json({ success: false, message: 'Not authenticated' });
+        const user = await resolveUserRole(decoded.userId);
+        if (!user) return res.status(401).json({ success: false, message: 'User not found' });
+        const permissions = user.RoleID ? await SecurityModel.getPermissionsByRole(user.RoleID) : [];
+        res.json({
+            success: true,
+            data: {
+                userId: user.UserID,
+                username: user.Username,
+                roleId: user.RoleID,
+                roleCode: user.RoleCode || 'USER',
+                roleName: user.RoleName || '',
+                permissions
+            }
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
     }
 });
 

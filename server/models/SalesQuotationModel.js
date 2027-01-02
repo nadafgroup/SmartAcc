@@ -1,6 +1,7 @@
 const { getPool } = require('../config/database');
 const { computeLineErp, computeHeaderErpTotals, persistHeaderErp, persistLineErp, saveCharges, getCharges, deleteCharges } = require('./ErpCalcHelper');
 const { resolveScope, buildScopeConditions } = require('../utils/requestContext');
+const { assertEditable } = require('./docLockHelper');
 
 class SalesQuotationModel {
     static async getNextQuotationNo() {
@@ -159,10 +160,73 @@ class SalesQuotationModel {
         }
     }
 
+    static async update(id, data) {
+        if (!data.CustomerAccountID) throw new Error('Customer account is required.');
+        if (!Array.isArray(data.items) || data.items.length === 0) throw new Error('At least one product line item is required.');
+        const partyType = data.PartyType || 'Local';
+        const erpLines = data.items.map((it, idx) => {
+            if (!it.ProductID) throw new Error(`Item ${idx + 1}: Product is required.`);
+            const qty = Number(it.QuotedQty ?? it.Quantity ?? 0);
+            if (qty <= 0) throw new Error(`Item ${idx + 1}: Quantity must be greater than 0.`);
+            return computeLineErp(it, qty, partyType);
+        });
+        const totals = computeHeaderErpTotals(data, erpLines, data.charges || []);
+
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const hRes = await client.query(`SELECT "QuotationNo", "Status" FROM "SalesQuotations" WHERE "QuotationID" = $1`, [id]);
+            if (hRes.rows.length === 0) { await client.query('ROLLBACK'); return null; }
+            assertEditable(hRes.rows[0].Status, 'Sales Quotation');
+            await client.query(`
+                UPDATE "SalesQuotations" SET
+                    "QuotationNo" = $2, "QuotationDate" = $3, "ValidUntil" = $4, "CustomerAccountID" = $5,
+                    "SubTotal" = $6, "DiscountAmount" = $7, "TaxAmount" = $8, "NetAmount" = $9,
+                    "Remarks" = $10, "ModifiedDate" = NOW()
+                WHERE "QuotationID" = $1
+            `, [
+                id, data.QuotationNo?.trim() || hRes.rows[0].QuotationNo, data.QuotationDate,
+                data.ValidUntil || data.DueDate || null, Number(data.CustomerAccountID),
+                totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, totals.netAmount, data.Remarks || ''
+            ]);
+            await persistHeaderErp(client, 'SalesQuotations', 'QuotationID', id, data, totals);
+            await saveCharges(client, 'SalesQuotation', id, totals.normCharges);
+            await client.query(`DELETE FROM "SalesQuotationItems" WHERE "QuotationID" = $1`, [id]);
+            for (let idx = 0; idx < data.items.length; idx++) {
+                const it = data.items[idx];
+                const qty = Number(it.QuotedQty ?? it.Quantity ?? 0);
+                const discPct = Number(it.DiscPer === 'Pct' ? (it.DiscRate ?? it.DiscountPercent ?? 0) : (it.DiscountPercent || 0));
+                const taxPct = Number(it.TaxPercent || (erpLines[idx].SGSTPercent + erpLines[idx].CGSTPercent + erpLines[idx].IGSTPercent) || 0);
+                const iRes = await client.query(`
+                    INSERT INTO "SalesQuotationItems" (
+                        "QuotationID", "LineNo", "ProductID", "UnitID", "QuotedQty", "FreeQty",
+                        "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal"
+                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+                    RETURNING "QuotationItemID"
+                `, [
+                    id, idx + 1, Number(it.ProductID), it.UnitID ? Number(it.UnitID) : null,
+                    qty, Math.max(0, Number(it.FreeQty || 0)), Number(it.Rate || 0), discPct, taxPct,
+                    erpLines[idx].TaxAmount, erpLines[idx].LineTotal
+                ]);
+                await persistLineErp(client, 'SalesQuotationItems', 'QuotationItemID', iRes.rows[0].QuotationItemID, erpLines[idx]);
+            }
+            await client.query('COMMIT');
+            return await this.getById(id);
+        } catch (err) {
+            await client.query('ROLLBACK');
+            throw err;
+        } finally {
+            client.release();
+        }
+    }
+
     static async delete(id) {
         const client = await getPool().connect();
         try {
             await client.query('BEGIN');
+            const hRes = await client.query(`SELECT "Status" FROM "SalesQuotations" WHERE "QuotationID" = $1`, [id]);
+            if (hRes.rows.length === 0) { await client.query('ROLLBACK'); return false; }
+            assertEditable(hRes.rows[0].Status, 'Sales Quotation');
             await deleteCharges(client, 'SalesQuotation', id);
             const res = await client.query(`DELETE FROM "SalesQuotations" WHERE "QuotationID" = $1`, [id]);
             await client.query('COMMIT');

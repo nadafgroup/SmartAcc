@@ -107,6 +107,7 @@ export class SalesInvoiceComponent implements OnInit {
   currentDocId: number | null = null;
   showForm = false;
   viewOnly = false;
+  editingId: number | null = null;
   loading = false;
   error = '';
   success = '';
@@ -173,6 +174,7 @@ export class SalesInvoiceComponent implements OnInit {
 
   startNew(): void {
     this.viewOnly = false;
+    this.editingId = null;
     this.currentDocId = null;
     this.header = emptyErpHeader({ RefType: 'Direct' });
     this.items = [emptyErpLine(this.godowns[0]?.GodownName || 'Main Godown')];
@@ -235,7 +237,9 @@ export class SalesInvoiceComponent implements OnInit {
     this.salesCycle.getInvoiceById(row.SaleID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
+        const isLocked = ['Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.editingId = isLocked ? null : Number(d.SaleID);
         this.currentDocId = d.SaleID;
         this.header = mapHeaderFromApi(d, 'InvoiceNo', 'InvoiceDate', 'CustomerAccountID');
         this.header.RefType = d.RefType || 'Direct';
@@ -250,7 +254,7 @@ export class SalesInvoiceComponent implements OnInit {
 
   closeForm(): void {
     if (this.returnUrl) { this.router.navigateByUrl(this.returnUrl); return; }
-    this.showForm = false; this.viewOnly = false; this.selectedRowId = null;
+    this.showForm = false; this.viewOnly = false; this.editingId = null; this.selectedRowId = null;
   }
   onPrint(): void {
     if (this.currentDocId) window.open(`/api/print/sales-invoice/${this.currentDocId}/pdf`, '_blank');
@@ -265,7 +269,7 @@ export class SalesInvoiceComponent implements OnInit {
     payload.RefType = this.header.RefType || (this.header.RefSecondNo ? 'Challan' : (this.header.RefOrderNo ? 'SO' : 'Direct'));
     payload.RefID = this.header.RefSecondID || this.header.RefOrderID || null;
     payload.RefNo = this.header.RefSecondNo || this.header.RefOrderNo || '';
-    this.salesCycle.createInvoice(payload).subscribe({
+    (this.editingId ? this.salesCycle.updateInvoice(this.editingId, payload) : this.salesCycle.createInvoice(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Sales invoice saved!';
         this.loading = false;

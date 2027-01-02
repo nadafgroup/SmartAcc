@@ -115,6 +115,7 @@ export class PurchaseReturnComponent implements OnInit {
   showForm = false;
   showInvModal = false;
   viewOnly = false;
+  editingId: number | null = null;
   loading = false;
   error = '';
   success = '';
@@ -174,6 +175,7 @@ export class PurchaseReturnComponent implements OnInit {
 
   startNew(): void {
     this.viewOnly = false;
+    this.editingId = null;
     this.currentDocId = null;
     this.header = emptyErpHeader({ Reason: 'Damaged / Defective' });
     this.items = [emptyErpLine(this.godowns[0]?.GodownName || 'Main Godown')];
@@ -206,7 +208,9 @@ export class PurchaseReturnComponent implements OnInit {
     this.purchaseCycle.getReturnById(row.ReturnID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
+        const isLocked = ['Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.editingId = isLocked ? null : Number(d.ReturnID);
         this.currentDocId = d.ReturnID;
         this.header = mapHeaderFromApi(d, 'ReturnNo', 'ReturnDate', 'SupplierAccountID');
         this.items = (d.items || []).map((it: any) => mapLineFromApi(it, 'ReturnQty'));
@@ -220,7 +224,7 @@ export class PurchaseReturnComponent implements OnInit {
 
   closeForm(): void {
     if (this.returnUrl) { this.router.navigateByUrl(this.returnUrl); return; }
-    this.showForm = false; this.viewOnly = false; this.selectedRowId = null;
+    this.showForm = false; this.viewOnly = false; this.editingId = null; this.selectedRowId = null;
   }
   onPrint(): void {
     if (this.currentDocId) window.open(`/api/print/purchase-return/${this.currentDocId}/pdf`, '_blank');
@@ -234,7 +238,7 @@ export class PurchaseReturnComponent implements OnInit {
     const payload = buildErpPayload(this.header, this.items, this.charges, 'ReturnNo', 'ReturnDate', 'SupplierAccountID', 'ReturnQty');
     payload.SourcePurchaseID = this.header.RefSecondID || null;
     payload.SourceInvoiceNo = this.header.RefSecondNo || '';
-    this.purchaseCycle.createReturn(payload).subscribe({
+    (this.editingId ? this.purchaseCycle.updateReturn(this.editingId, payload) : this.purchaseCycle.createReturn(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Purchase return saved!';
         this.loading = false;

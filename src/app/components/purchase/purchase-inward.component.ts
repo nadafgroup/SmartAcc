@@ -102,6 +102,7 @@ export class PurchaseInwardComponent implements OnInit {
   showPOModal = false;
   loadingPending = false;
   viewOnly = false;
+  editingId: number | null = null;
   loading = false;
   error = '';
   success = '';
@@ -151,6 +152,7 @@ export class PurchaseInwardComponent implements OnInit {
 
   startNew(): void {
     this.viewOnly = false;
+    this.editingId = null;
     this.header = emptyErpHeader({ Status: 'Pending' });
     this.items = [emptyErpLine(this.godowns[0]?.GodownName || 'Main Godown')];
     this.charges = [];
@@ -197,7 +199,9 @@ export class PurchaseInwardComponent implements OnInit {
     this.purchaseCycle.getInwardById(row.InwardID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
+        const isLocked = ['Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.editingId = isLocked ? null : Number(d.InwardID);
         this.header = mapHeaderFromApi(d, 'InwardNo', 'InwardDate', 'SupplierAccountID');
         this.items = (d.items || []).map((it: any) => mapLineFromApi(it, 'ReceivedQty'));
         this.charges = mapChargesFromApi(d.charges || []);
@@ -208,7 +212,7 @@ export class PurchaseInwardComponent implements OnInit {
     });
   }
 
-  closeForm(): void { this.showForm = false; this.viewOnly = false; this.selectedRowId = null; }
+  closeForm(): void { this.showForm = false; this.viewOnly = false; this.editingId = null; this.selectedRowId = null; }
   onPrint(): void { window.print(); }
 
   onSubmit(): void {
@@ -221,7 +225,7 @@ export class PurchaseInwardComponent implements OnInit {
     payload.ChallanNo = this.header.BillNo;
     payload.ChallanDate = this.header.BillDate;
     payload.VehicleNo = this.header.DCNo;
-    this.purchaseCycle.createInward(payload).subscribe({
+    (this.editingId ? this.purchaseCycle.updateInward(this.editingId, payload) : this.purchaseCycle.createInward(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Inward GRN saved!';
         this.loading = false;

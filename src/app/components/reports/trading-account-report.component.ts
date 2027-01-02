@@ -77,8 +77,8 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
                       (dblclick)="debitRows[i]?.AccountID && openLedger(debitRows[i])">
                     <ng-container *ngIf="debitRows[i] as d">
                       <span [class.fw-bold]="d.isBalancing" [class.text-success]="d.label === 'Gross Profit'">{{ d.label }}</span>
-                      <button *ngIf="d.AccountID" type="button" class="btn-link p-0 ms-1 text-muted" title="Open in new tab" (click)="openLedgerNewTab(d, $event)">
-                        <i class="bi bi-box-arrow-up-right" style="font-size:0.72rem;"></i>
+                      <button *ngIf="d.AccountID" type="button" class="btn-multitask" title="Open in new tab" (click)="openLedgerNewTab(d, $event)">
+                        <i class="bi bi-box-arrow-up-right"></i>
                       </button>
                     </ng-container>
                   </td>
@@ -91,11 +91,11 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
                       (dblclick)="onCreditDblClick(creditRows[i])">
                     <ng-container *ngIf="creditRows[i] as c">
                       <span [class.fw-bold]="c.isBalancing" [class.text-danger]="c.label === 'Gross Loss'">{{ c.label }}</span>
-                      <button *ngIf="c.AccountID" type="button" class="btn-link p-0 ms-1 text-muted" title="Open in new tab" (click)="openLedgerNewTab(c, $event)">
-                        <i class="bi bi-box-arrow-up-right" style="font-size:0.72rem;"></i>
+                      <button *ngIf="c.AccountID" type="button" class="btn-multitask" title="Open in new tab" (click)="openLedgerNewTab(c, $event)">
+                        <i class="bi bi-box-arrow-up-right"></i>
                       </button>
-                      <button *ngIf="c.IsStock" type="button" class="btn-link p-0 ms-1 text-muted" title="Open Stock Summary" (click)="openStockSummaryNewTab($event)">
-                        <i class="bi bi-box-arrow-up-right" style="font-size:0.72rem;"></i>
+                      <button *ngIf="c.IsStock" type="button" class="btn-multitask" title="Open Stock Summary" (click)="openStockSummaryNewTab($event)">
+                        <i class="bi bi-box-arrow-up-right"></i>
                       </button>
                     </ng-container>
                   </td>

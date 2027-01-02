@@ -114,6 +114,7 @@ export class SalesReturnComponent implements OnInit {
   showForm = false;
   showInvModal = false;
   viewOnly = false;
+  editingId: number | null = null;
   loading = false;
   error = '';
   success = '';
@@ -172,6 +173,7 @@ export class SalesReturnComponent implements OnInit {
 
   startNew(): void {
     this.viewOnly = false;
+    this.editingId = null;
     this.currentDocId = null;
     this.header = emptyErpHeader({ Reason: 'Damaged / Defective' });
     this.items = [emptyErpLine(this.godowns[0]?.GodownName || 'Main Godown')];
@@ -204,7 +206,9 @@ export class SalesReturnComponent implements OnInit {
     this.salesCycle.getReturnById(row.ReturnID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
+        const isLocked = ['Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.editingId = isLocked ? null : Number(d.ReturnID);
         this.currentDocId = d.ReturnID;
         this.header = mapHeaderFromApi(d, 'ReturnNo', 'ReturnDate', 'CustomerAccountID');
         this.items = (d.items || []).map((it: any) => mapLineFromApi(it, 'ReturnQty'));
@@ -218,7 +222,7 @@ export class SalesReturnComponent implements OnInit {
 
   closeForm(): void {
     if (this.returnUrl) { this.router.navigateByUrl(this.returnUrl); return; }
-    this.showForm = false; this.viewOnly = false; this.selectedRowId = null;
+    this.showForm = false; this.viewOnly = false; this.editingId = null; this.selectedRowId = null;
   }
   onPrint(): void {
     if (this.currentDocId) window.open(`/api/print/sales-return/${this.currentDocId}/pdf`, '_blank');
@@ -232,7 +236,7 @@ export class SalesReturnComponent implements OnInit {
     const payload = buildErpPayload(this.header, this.items, this.charges, 'ReturnNo', 'ReturnDate', 'CustomerAccountID', 'ReturnQty');
     payload.SourceSaleID = this.header.RefSecondID || null;
     payload.SourceInvoiceNo = this.header.RefSecondNo || '';
-    this.salesCycle.createReturn(payload).subscribe({
+    (this.editingId ? this.salesCycle.updateReturn(this.editingId, payload) : this.salesCycle.createReturn(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Sales return saved!';
         this.loading = false;

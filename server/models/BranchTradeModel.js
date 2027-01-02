@@ -4,6 +4,7 @@ const { adjustBatchStock } = require('./BatchStockHelper');
 const { computeLineErp, computeHeaderErpTotals, persistHeaderErp, persistLineErp, saveCharges, getCharges, deleteCharges } = require('./ErpCalcHelper');
 const { buildPostingLines } = require('./AccountPostingHelper');
 const { resolveScope, buildScopeConditions } = require('../utils/requestContext');
+const { assertEditable } = require('./docLockHelper');
 
 async function recalcBranchSaleStatus(client, branchSaleId) {
     if (!branchSaleId) return;
@@ -219,12 +220,95 @@ class BranchTradeModel {
         } finally { client.release(); }
     }
 
+    static async updateSale(id, data) {
+        if (!Array.isArray(data.items) || data.items.length === 0) throw new Error('At least one product line item is required.');
+        const scope = resolveScope(data);
+        const fromBranchId = data.FromBranchID ? Number(data.FromBranchID) : scope.BranchID;
+        const toBranchId = data.ToBranchID ? Number(data.ToBranchID) : null;
+        if (fromBranchId && toBranchId && fromBranchId === toBranchId) throw new Error('From Branch and To Branch cannot be the same.');
+
+        const partyType = data.PartyType || 'Local';
+        const isExempt = (data.TaxType || '') === 'Exempt';
+        const normItems = data.items.map(it => isExempt ? { ...it, TaxPercent: 0, SGSTPercent: 0, CGSTPercent: 0, IGSTPercent: 0, CessPercent: 0 } : it);
+        const normCharges = isExempt ? (data.charges || []).map(c => ({ ...c, SGSTPercent: 0, CGSTPercent: 0, IGSTPercent: 0 })) : (data.charges || []);
+        const erpLines = normItems.map((it, idx) => {
+            if (!it.ProductID) throw new Error(`Item ${idx + 1}: Product is required.`);
+            const qty = Number(it.Quantity || 0);
+            if (qty <= 0) throw new Error(`Item ${idx + 1}: Quantity must be greater than 0.`);
+            return computeLineErp(it, qty, partyType);
+        });
+        const totals = computeHeaderErpTotals(data, erpLines, normCharges);
+        const partyAccountId = data.PartyAccountID ? Number(data.PartyAccountID) : null;
+
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const hRes = await client.query(`SELECT "SaleNo", "Status", "VoucherID" FROM "BranchSales" WHERE "BranchSaleID" = $1`, [id]);
+            if (hRes.rows.length === 0) { await client.query('ROLLBACK'); return null; }
+            assertEditable(hRes.rows[0].Status, 'Branch Sale', ['Received']);
+            const saleNo = data.SaleNo?.trim() || hRes.rows[0].SaleNo;
+            const oldVoucherId = hRes.rows[0].VoucherID;
+
+            const oldItems = await client.query(`SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate", "Quantity", "FreeQty", "ReceivedQty" FROM "BranchSaleItems" WHERE "BranchSaleID" = $1`, [id]);
+            if (oldItems.rows.some(it => Number(it.ReceivedQty) > 0)) {
+                throw new Error('Cannot edit Branch Sale because items are already received in Branch Purchase.');
+            }
+            for (const it of oldItems.rows) {
+                const totalOld = Number(it.Quantity || 0) + Number(it.FreeQty || 0);
+                await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(totalOld), it.ProductID]);
+                await adjustBatchStock(client, { ProductID: it.ProductID, BatchNo: it.BatchNo, MfgDate: it.MfgDate, ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: totalOld });
+            }
+            if (oldVoucherId) {
+                await client.query(`UPDATE "BranchSales" SET "VoucherID" = NULL WHERE "BranchSaleID" = $1`, [id]);
+                await client.query(`DELETE FROM "Vouchers" WHERE "VoucherID" = $1`, [oldVoucherId]);
+            }
+            await client.query(`
+                UPDATE "BranchSales" SET
+                    "SaleNo" = $2, "SaleDate" = $3, "FromBranchID" = $4, "ToBranchID" = $5, "PartyAccountID" = $6,
+                    "SubTotal" = $7, "DiscountAmount" = $8, "TaxAmount" = $9, "RoundOff" = $10, "NetAmount" = $11,
+                    "Remarks" = $12, "ModifiedDate" = NOW()
+                WHERE "BranchSaleID" = $1
+            `, [id, saleNo, data.SaleDate, fromBranchId, toBranchId, partyAccountId, totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, totals.roundOff, totals.netAmount, data.Remarks || '']);
+            await persistHeaderErp(client, 'BranchSales', 'BranchSaleID', id, data, totals);
+            await saveCharges(client, 'BranchSale', id, totals.normCharges);
+            await client.query(`DELETE FROM "BranchSaleItems" WHERE "BranchSaleID" = $1`, [id]);
+            for (let idx = 0; idx < normItems.length; idx++) {
+                const it = normItems[idx];
+                const qty = Number(it.Quantity || 0);
+                const freeQty = Math.max(0, Number(it.FreeQty || 0));
+                const discPct = Number(it.DiscPer === 'Pct' ? (it.DiscRate ?? it.DiscountPercent ?? 0) : (it.DiscountPercent || 0));
+                const taxPct = Number(it.TaxPercent || (erpLines[idx].SGSTPercent + erpLines[idx].CGSTPercent + erpLines[idx].IGSTPercent) || 0);
+                const iRes = await client.query(`
+                    INSERT INTO "BranchSaleItems" (
+                        "BranchSaleID", "LineNo", "ProductID", "UnitID",
+                        "Quantity", "FreeQty", "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal",
+                        "BatchNo", "MfgDate", "ExpiryDate"
+                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING "BranchSaleItemID"
+                `, [id, idx + 1, Number(it.ProductID), it.UnitID ? Number(it.UnitID) : null, qty, freeQty, Number(it.Rate || 0), discPct, taxPct, erpLines[idx].TaxAmount, erpLines[idx].LineTotal, (it.BatchNo || '').toString().trim() || null, it.MfgDate || null, it.ExpiryDate || null]);
+                await persistLineErp(client, 'BranchSaleItems', 'BranchSaleItemID', iRes.rows[0].BranchSaleItemID, erpLines[idx]);
+                const totalOut = qty + freeQty;
+                await client.query(`UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2`, [Math.round(totalOut), Number(it.ProductID)]);
+                await adjustBatchStock(client, { ProductID: Number(it.ProductID), BatchNo: it.BatchNo || null, MfgDate: it.MfgDate || null, ExpiryDate: it.ExpiryDate || null, UnitID: it.UnitID ? Number(it.UnitID) : null, Rate: Number(it.Rate || 0), QtyDelta: -totalOut });
+            }
+            if (partyAccountId && totals.netAmount > 0) {
+                const lines = await buildPostingLines(client, { side: 'sales', docKind: 'invoice', docNo: saleNo, partyAccountId, rcm: data.RCM || 'NO', totals });
+                const voucher = await VoucherModel.create({ VoucherNo: `BSV-${saleNo}`, VoucherDate: data.SaleDate, VoucherType: 'Sales', FirmID: scope.FirmID, BranchID: scope.BranchID, FinancialYearID: scope.FinancialYearID, ReferenceNo: saleNo, Narration: `Branch Sales Transfer ${saleNo}`, lines }, client);
+                await client.query(`UPDATE "BranchSales" SET "VoucherID" = $1 WHERE "BranchSaleID" = $2`, [voucher.VoucherID, id]);
+            }
+            await client.query('COMMIT');
+            return await this.getSaleById(id);
+        } catch (err) {
+            await client.query('ROLLBACK'); throw err;
+        } finally { client.release(); }
+    }
+
     static async deleteSale(id) {
         const client = await getPool().connect();
         try {
             await client.query('BEGIN');
-            const hRes = await client.query(`SELECT "VoucherID" FROM "BranchSales" WHERE "BranchSaleID" = $1`, [id]);
+            const hRes = await client.query(`SELECT "VoucherID", "Status" FROM "BranchSales" WHERE "BranchSaleID" = $1`, [id]);
             if (hRes.rows.length === 0) { await client.query('ROLLBACK'); return false; }
+            assertEditable(hRes.rows[0].Status, 'Branch Sale', ['Received']);
             const items = await client.query(`
                 SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate",
                        "Quantity", "FreeQty", "ReceivedQty"
@@ -433,12 +517,106 @@ class BranchTradeModel {
         } finally { client.release(); }
     }
 
+    static async updatePurchase(id, data) {
+        if (!Array.isArray(data.items) || data.items.length === 0) throw new Error('At least one product line item is required.');
+        const scope = resolveScope(data);
+        const fromBranchId = data.FromBranchID ? Number(data.FromBranchID) : null;
+        const toBranchId = data.ToBranchID ? Number(data.ToBranchID) : scope.BranchID;
+        if (fromBranchId && toBranchId && fromBranchId === toBranchId) throw new Error('From Branch and To Branch cannot be the same.');
+
+        const partyType = data.PartyType || 'Local';
+        const isExempt = (data.TaxType || '') === 'Exempt';
+        const normItems = data.items.map(it => isExempt ? { ...it, TaxPercent: 0, SGSTPercent: 0, CGSTPercent: 0, IGSTPercent: 0, CessPercent: 0 } : it);
+        const normCharges = isExempt ? (data.charges || []).map(c => ({ ...c, SGSTPercent: 0, CGSTPercent: 0, IGSTPercent: 0 })) : (data.charges || []);
+        const erpLines = normItems.map((it, idx) => {
+            if (!it.ProductID) throw new Error(`Item ${idx + 1}: Product is required.`);
+            const qty = Number(it.Quantity || 0);
+            if (qty <= 0) throw new Error(`Item ${idx + 1}: Quantity must be greater than 0.`);
+            return computeLineErp(it, qty, partyType);
+        });
+        const totals = computeHeaderErpTotals(data, erpLines, normCharges);
+        const partyAccountId = data.PartyAccountID ? Number(data.PartyAccountID) : null;
+
+        const client = await getPool().connect();
+        try {
+            await client.query('BEGIN');
+            const hRes = await client.query(`SELECT "PurchaseNo", "Status", "VoucherID" FROM "BranchPurchases" WHERE "BranchPurchaseID" = $1`, [id]);
+            if (hRes.rows.length === 0) { await client.query('ROLLBACK'); return null; }
+            assertEditable(hRes.rows[0].Status, 'Branch Purchase');
+            const purchaseNo = data.PurchaseNo?.trim() || hRes.rows[0].PurchaseNo;
+            const oldVoucherId = hRes.rows[0].VoucherID;
+
+            const oldItems = await client.query(`SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate", "Quantity", "FreeQty", "SourceBranchSaleItemID" FROM "BranchPurchaseItems" WHERE "BranchPurchaseID" = $1`, [id]);
+            const touchedSales = new Set();
+            for (const it of oldItems.rows) {
+                const totalOld = Number(it.Quantity || 0) + Number(it.FreeQty || 0);
+                await client.query(`UPDATE "Products" SET "StockQuantity" = GREATEST(0, "StockQuantity" - $1) WHERE "ProductID" = $2`, [Math.round(totalOld), it.ProductID]);
+                await adjustBatchStock(client, { ProductID: it.ProductID, BatchNo: it.BatchNo, MfgDate: it.MfgDate, ExpiryDate: it.ExpiryDate, UnitID: it.UnitID, Rate: it.Rate, QtyDelta: -totalOld });
+                if (it.SourceBranchSaleItemID) {
+                    const up = await client.query(`UPDATE "BranchSaleItems" SET "ReceivedQty" = GREATEST(0, "ReceivedQty" - $1) WHERE "BranchSaleItemID" = $2 RETURNING "BranchSaleID"`, [it.Quantity, it.SourceBranchSaleItemID]);
+                    if (up.rows[0]?.BranchSaleID) touchedSales.add(up.rows[0].BranchSaleID);
+                }
+            }
+            if (oldVoucherId) {
+                await client.query(`UPDATE "BranchPurchases" SET "VoucherID" = NULL WHERE "BranchPurchaseID" = $1`, [id]);
+                await client.query(`DELETE FROM "Vouchers" WHERE "VoucherID" = $1`, [oldVoucherId]);
+            }
+            await client.query(`
+                UPDATE "BranchPurchases" SET
+                    "PurchaseNo" = $2, "PurchaseDate" = $3, "FromBranchID" = $4, "ToBranchID" = $5,
+                    "RefBranchSaleID" = $6, "RefBranchSaleNo" = $7, "PartyAccountID" = $8,
+                    "SubTotal" = $9, "DiscountAmount" = $10, "TaxAmount" = $11, "RoundOff" = $12, "NetAmount" = $13,
+                    "Remarks" = $14, "ModifiedDate" = NOW()
+                WHERE "BranchPurchaseID" = $1
+            `, [id, purchaseNo, data.PurchaseDate, fromBranchId, toBranchId, data.RefBranchSaleID ? Number(data.RefBranchSaleID) : null, data.RefBranchSaleNo || '', partyAccountId, totals.subTotal, Number(data.DiscountAmount || 0), totals.taxAmount, totals.roundOff, totals.netAmount, data.Remarks || '']);
+            await persistHeaderErp(client, 'BranchPurchases', 'BranchPurchaseID', id, data, totals);
+            await saveCharges(client, 'BranchPurchase', id, totals.normCharges);
+            await client.query(`DELETE FROM "BranchPurchaseItems" WHERE "BranchPurchaseID" = $1`, [id]);
+            for (let idx = 0; idx < normItems.length; idx++) {
+                const it = normItems[idx];
+                const qty = Number(it.Quantity || 0);
+                const freeQty = Math.max(0, Number(it.FreeQty || 0));
+                const discPct = Number(it.DiscPer === 'Pct' ? (it.DiscRate ?? it.DiscountPercent ?? 0) : (it.DiscountPercent || 0));
+                const taxPct = Number(it.TaxPercent || (erpLines[idx].SGSTPercent + erpLines[idx].CGSTPercent + erpLines[idx].IGSTPercent) || 0);
+                const srcSaleId = it.SourceBranchSaleID ? Number(it.SourceBranchSaleID) : null;
+                const srcSaleItemId = it.SourceBranchSaleItemID ? Number(it.SourceBranchSaleItemID) : null;
+                const iRes = await client.query(`
+                    INSERT INTO "BranchPurchaseItems" (
+                        "BranchPurchaseID", "LineNo", "ProductID", "UnitID",
+                        "SourceBranchSaleID", "SourceBranchSaleItemID",
+                        "Quantity", "FreeQty", "Rate", "DiscountPercent", "TaxPercent", "TaxAmount", "LineTotal",
+                        "BatchNo", "MfgDate", "ExpiryDate"
+                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING "BranchPurchaseItemID"
+                `, [id, idx + 1, Number(it.ProductID), it.UnitID ? Number(it.UnitID) : null, srcSaleId, srcSaleItemId, qty, freeQty, Number(it.Rate || 0), discPct, taxPct, erpLines[idx].TaxAmount, erpLines[idx].LineTotal, (it.BatchNo || '').toString().trim() || null, it.MfgDate || null, it.ExpiryDate || null]);
+                await persistLineErp(client, 'BranchPurchaseItems', 'BranchPurchaseItemID', iRes.rows[0].BranchPurchaseItemID, erpLines[idx]);
+                const totalIn = qty + freeQty;
+                await client.query(`UPDATE "Products" SET "StockQuantity" = "StockQuantity" + $1 WHERE "ProductID" = $2`, [Math.round(totalIn), Number(it.ProductID)]);
+                await adjustBatchStock(client, { ProductID: Number(it.ProductID), BatchNo: it.BatchNo || null, MfgDate: it.MfgDate || null, ExpiryDate: it.ExpiryDate || null, UnitID: it.UnitID ? Number(it.UnitID) : null, Rate: Number(it.Rate || 0), QtyDelta: totalIn });
+                if (srcSaleItemId) {
+                    const up = await client.query(`UPDATE "BranchSaleItems" SET "ReceivedQty" = "ReceivedQty" + $1 WHERE "BranchSaleItemID" = $2 RETURNING "BranchSaleID"`, [qty, srcSaleItemId]);
+                    if (up.rows[0]?.BranchSaleID) touchedSales.add(up.rows[0].BranchSaleID);
+                }
+            }
+            for (const bsId of touchedSales) await recalcBranchSaleStatus(client, bsId);
+            if (partyAccountId && totals.netAmount > 0) {
+                const lines = await buildPostingLines(client, { side: 'purchase', docKind: 'invoice', docNo: purchaseNo, partyAccountId, rcm: data.RCM || 'NO', totals });
+                const voucher = await VoucherModel.create({ VoucherNo: `BPV-${purchaseNo}`, VoucherDate: data.PurchaseDate, VoucherType: 'Purchase', FirmID: scope.FirmID, BranchID: scope.BranchID, FinancialYearID: scope.FinancialYearID, ReferenceNo: purchaseNo, Narration: `Branch Purchase Receipt ${purchaseNo}${data.RefBranchSaleNo ? ' [Ref: ' + data.RefBranchSaleNo + ']' : ''}`, lines }, client);
+                await client.query(`UPDATE "BranchPurchases" SET "VoucherID" = $1 WHERE "BranchPurchaseID" = $2`, [voucher.VoucherID, id]);
+            }
+            await client.query('COMMIT');
+            return await this.getPurchaseById(id);
+        } catch (err) {
+            await client.query('ROLLBACK'); throw err;
+        } finally { client.release(); }
+    }
+
     static async deletePurchase(id) {
         const client = await getPool().connect();
         try {
             await client.query('BEGIN');
-            const hRes = await client.query(`SELECT "VoucherID" FROM "BranchPurchases" WHERE "BranchPurchaseID" = $1`, [id]);
+            const hRes = await client.query(`SELECT "VoucherID", "Status" FROM "BranchPurchases" WHERE "BranchPurchaseID" = $1`, [id]);
             if (hRes.rows.length === 0) { await client.query('ROLLBACK'); return false; }
+            assertEditable(hRes.rows[0].Status, 'Branch Purchase');
             const items = await client.query(`
                 SELECT "ProductID", "UnitID", "BatchNo", "MfgDate", "ExpiryDate", "Rate",
                        "Quantity", "FreeQty", "SourceBranchSaleItemID"

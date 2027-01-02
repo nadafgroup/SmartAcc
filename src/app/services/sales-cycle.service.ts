@@ -26,6 +26,7 @@ export class SalesCycleService {
     return this.http.get<any>('/api/sales-quotations/pending-items', { params });
   }
   createQuotation(data: any): Observable<any> { return this.http.post<any>('/api/sales-quotations', data); }
+  updateQuotation(id: number, data: any): Observable<any> { return this.http.put<any>(`/api/sales-quotations/${id}`, data); }
   deleteQuotation(id: number): Observable<any> { return this.http.delete<any>(`/api/sales-quotations/${id}`); }
 
   // Sales Orders
@@ -38,6 +39,7 @@ export class SalesCycleService {
     return this.http.get<any>('/api/sales-orders/pending-items', { params });
   }
   createSO(data: any): Observable<any> { return this.http.post<any>('/api/sales-orders', data); }
+  updateSO(id: number, data: any): Observable<any> { return this.http.put<any>(`/api/sales-orders/${id}`, data); }
   deleteSO(id: number): Observable<any> { return this.http.delete<any>(`/api/sales-orders/${id}`); }
 
   // Delivery Challans / DC
@@ -50,6 +52,7 @@ export class SalesCycleService {
     return this.http.get<any>('/api/delivery-challans/pending-items', { params });
   }
   createChallan(data: any): Observable<any> { return this.http.post<any>('/api/delivery-challans', data); }
+  updateChallan(id: number, data: any): Observable<any> { return this.http.put<any>(`/api/delivery-challans/${id}`, data); }
   deleteChallan(id: number): Observable<any> { return this.http.delete<any>(`/api/delivery-challans/${id}`); }
 
   // Sales Invoices
@@ -57,6 +60,7 @@ export class SalesCycleService {
   getInvoiceById(id: number): Observable<any> { return this.http.get<any>(`/api/sales-invoices/${id}`); }
   getNextInvoiceNo(): Observable<any> { return this.http.get<any>('/api/sales-invoices/next-no'); }
   createInvoice(data: any): Observable<any> { return this.http.post<any>('/api/sales-invoices', data); }
+  updateInvoice(id: number, data: any): Observable<any> { return this.http.put<any>(`/api/sales-invoices/${id}`, data); }
   deleteInvoice(id: number): Observable<any> { return this.http.delete<any>(`/api/sales-invoices/${id}`); }
 
   // Sales Returns / Credit Note
@@ -64,6 +68,7 @@ export class SalesCycleService {
   getReturnById(id: number): Observable<any> { return this.http.get<any>(`/api/sales-returns/${id}`); }
   getNextReturnNo(): Observable<any> { return this.http.get<any>('/api/sales-returns/next-no'); }
   createReturn(data: any): Observable<any> { return this.http.post<any>('/api/sales-returns', data); }
+  updateReturn(id: number, data: any): Observable<any> { return this.http.put<any>(`/api/sales-returns/${id}`, data); }
   deleteReturn(id: number): Observable<any> { return this.http.delete<any>(`/api/sales-returns/${id}`); }
 
   // Other Sales (Service / Asset Sale / Income Bills)
@@ -71,5 +76,6 @@ export class SalesCycleService {
   getOtherSaleById(id: number): Observable<any> { return this.http.get<any>(`/api/other-sales/${id}`); }
   getNextOtherBillNo(): Observable<any> { return this.http.get<any>('/api/other-sales/next-no'); }
   createOtherSale(data: any): Observable<any> { return this.http.post<any>('/api/other-sales', data); }
+  updateOtherSale(id: number, data: any): Observable<any> { return this.http.put<any>(`/api/other-sales/${id}`, data); }
   deleteOtherSale(id: number): Observable<any> { return this.http.delete<any>(`/api/other-sales/${id}`); }
 }

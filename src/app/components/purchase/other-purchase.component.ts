@@ -74,6 +74,7 @@ export class OtherPurchaseComponent implements OnInit {
   currentDocId: number | null = null;
   showForm = false;
   viewOnly = false;
+  editingId: number | null = null;
   loading = false;
   error = '';
   success = '';
@@ -125,6 +126,7 @@ export class OtherPurchaseComponent implements OnInit {
 
   startNew(): void {
     this.viewOnly = false;
+    this.editingId = null;
     this.currentDocId = null;
     this.header = emptyErpHeader({ Category: 'Service' });
     this.items = [emptyErpLine()];
@@ -139,7 +141,9 @@ export class OtherPurchaseComponent implements OnInit {
     this.purchaseCycle.getOtherPurchaseById(row.OtherPurchaseID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
+        const isLocked = ['Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.editingId = isLocked ? null : Number(d.OtherPurchaseID);
         this.currentDocId = d.OtherPurchaseID;
         this.header = mapHeaderFromApi(d, 'BillNo', 'BillDate', 'SupplierAccountID');
         this.items = (d.items || []).map((it: any) => mapLineFromApi(it, 'Quantity'));
@@ -153,7 +157,7 @@ export class OtherPurchaseComponent implements OnInit {
 
   closeForm(): void {
     if (this.returnUrl) { this.router.navigateByUrl(this.returnUrl); return; }
-    this.showForm = false; this.viewOnly = false; this.selectedRowId = null;
+    this.showForm = false; this.viewOnly = false; this.editingId = null; this.selectedRowId = null;
   }
   onPrint(): void {
     if (this.currentDocId) window.open(`/api/print/other-purchase/${this.currentDocId}/pdf`, '_blank');
@@ -165,7 +169,7 @@ export class OtherPurchaseComponent implements OnInit {
     this.loading = true;
     this.error = '';
     const payload = buildErpPayload(this.header, this.items, this.charges, 'BillNo', 'BillDate', 'SupplierAccountID', 'Quantity');
-    this.purchaseCycle.createOtherPurchase(payload).subscribe({
+    (this.editingId ? this.purchaseCycle.updateOtherPurchase(this.editingId, payload) : this.purchaseCycle.createOtherPurchase(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Bill saved & voucher posted!';
         this.loading = false;

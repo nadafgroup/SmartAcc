@@ -74,8 +74,8 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
                   <td>{{ r.VoucherDate | date:'dd/MM/yyyy' }}</td>
                   <td>
                     <strong>{{ r.VoucherNo }}</strong>
-                    <button type="button" class="btn-link p-0 ms-1 text-muted" title="Open in new tab (Multitask)" (click)="openSourceNewTab(r, $event)">
-                      <i class="bi bi-box-arrow-up-right" style="font-size:0.75rem;"></i>
+                    <button type="button" class="btn-multitask" title="Open in new tab (Multitask)" (click)="openSourceNewTab(r, $event)">
+                      <i class="bi bi-box-arrow-up-right"></i>
                     </button>
                   </td>
                   <td><span class="badge badge-type">{{ r.VoucherType }}</span></td>

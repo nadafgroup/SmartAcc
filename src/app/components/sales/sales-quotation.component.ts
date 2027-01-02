@@ -76,6 +76,7 @@ export class SalesQuotationComponent implements OnInit {
   selectedRowId: number | null = null;
   showForm = false;
   viewOnly = false;
+  editingId: number | null = null;
   loading = false;
   error = '';
   success = '';
@@ -125,6 +126,7 @@ export class SalesQuotationComponent implements OnInit {
 
   startNew(): void {
     this.viewOnly = false;
+    this.editingId = null;
     this.header = emptyErpHeader({ Status: 'Open' });
     this.items = [emptyErpLine(this.godowns[0]?.GodownName || 'Main Godown')];
     this.charges = [];
@@ -138,7 +140,9 @@ export class SalesQuotationComponent implements OnInit {
     this.salesCycle.getQuotationById(row.QuotationID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
+        const isLocked = ['Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.editingId = isLocked ? null : Number(d.QuotationID);
         this.header = mapHeaderFromApi(d, 'QuotationNo', 'QuotationDate', 'CustomerAccountID');
         this.items = (d.items || []).map((it: any) => mapLineFromApi(it, 'QuotedQty'));
         this.charges = mapChargesFromApi(d.charges || []);
@@ -149,7 +153,7 @@ export class SalesQuotationComponent implements OnInit {
     });
   }
 
-  closeForm(): void { this.showForm = false; this.viewOnly = false; this.selectedRowId = null; }
+  closeForm(): void { this.showForm = false; this.viewOnly = false; this.editingId = null; this.selectedRowId = null; }
   onPrint(): void { window.print(); }
 
   onSubmit(): void {
@@ -158,7 +162,7 @@ export class SalesQuotationComponent implements OnInit {
     this.error = '';
     const payload = buildErpPayload(this.header, this.items, this.charges, 'QuotationNo', 'QuotationDate', 'CustomerAccountID', 'QuotedQty');
     payload.ValidUntil = this.header.DueDate || null;
-    this.salesCycle.createQuotation(payload).subscribe({
+    (this.editingId ? this.salesCycle.updateQuotation(this.editingId, payload) : this.salesCycle.createQuotation(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Sales quotation created!';
         this.loading = false;

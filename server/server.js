@@ -5,6 +5,7 @@ const cors = require('cors');
 const bodyParser = require('body-parser');
 const { connectDB, getPool } = require('./config/database');
 const { workspaceContextMiddleware, ensureScopeColumns } = require('./utils/requestContext');
+const { permissionMiddleware } = require('./utils/permissionMiddleware');
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -63,6 +64,7 @@ console.log('✅ Taluka routes loaded');
 console.log('✅ Place routes loaded');
 
 app.use('/api/auth', authRoutes);
+app.use(permissionMiddleware);
 app.use('/api/groups', groupRoutes);
 app.use('/api/accounts', accountRoutes);
 app.use('/api/firms', firmRoutes);

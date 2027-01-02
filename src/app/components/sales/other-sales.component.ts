@@ -74,6 +74,7 @@ export class OtherSalesComponent implements OnInit {
   currentDocId: number | null = null;
   showForm = false;
   viewOnly = false;
+  editingId: number | null = null;
   loading = false;
   error = '';
   success = '';
@@ -124,6 +125,7 @@ export class OtherSalesComponent implements OnInit {
 
   startNew(): void {
     this.viewOnly = false;
+    this.editingId = null;
     this.currentDocId = null;
     this.header = emptyErpHeader({ Category: 'Service' });
     this.items = [emptyErpLine()];
@@ -138,7 +140,9 @@ export class OtherSalesComponent implements OnInit {
     this.salesCycle.getOtherSaleById(row.OtherSaleID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
+        const isLocked = ['Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.editingId = isLocked ? null : Number(d.OtherSaleID);
         this.currentDocId = d.OtherSaleID;
         this.header = mapHeaderFromApi(d, 'BillNo', 'BillDate', 'CustomerAccountID');
         this.items = (d.items || []).map((it: any) => mapLineFromApi(it, 'Quantity'));
@@ -152,7 +156,7 @@ export class OtherSalesComponent implements OnInit {
 
   closeForm(): void {
     if (this.returnUrl) { this.router.navigateByUrl(this.returnUrl); return; }
-    this.showForm = false; this.viewOnly = false; this.selectedRowId = null;
+    this.showForm = false; this.viewOnly = false; this.editingId = null; this.selectedRowId = null;
   }
   onPrint(): void {
     if (this.currentDocId) window.open(`/api/print/other-sales/${this.currentDocId}/pdf`, '_blank');
@@ -164,7 +168,7 @@ export class OtherSalesComponent implements OnInit {
     this.loading = true;
     this.error = '';
     const payload = buildErpPayload(this.header, this.items, this.charges, 'BillNo', 'BillDate', 'CustomerAccountID', 'Quantity');
-    this.salesCycle.createOtherSale(payload).subscribe({
+    (this.editingId ? this.salesCycle.updateOtherSale(this.editingId, payload) : this.salesCycle.createOtherSale(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Bill saved & voucher posted!';
         this.loading = false;

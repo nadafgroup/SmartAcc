@@ -194,6 +194,7 @@ export class BranchSalesComponent implements OnInit {
   selectedRowId: number | null = null;
   showForm = false;
   viewOnly = false;
+  editingId: number | null = null;
   loading = false;
   error = '';
   success = '';
@@ -366,6 +367,7 @@ export class BranchSalesComponent implements OnInit {
 
   startNew(): void {
     this.viewOnly = false;
+    this.editingId = null;
     this.gstMode = 'same';
     this.header = emptyErpHeader({ Status: 'Pending', PaymentMode: 'Transfer', TaxType: 'Exempt' });
     this.items = [emptyErpLine(this.godowns[0]?.GodownName || 'Main Godown')];
@@ -383,7 +385,9 @@ export class BranchSalesComponent implements OnInit {
     this.branchTrade.getSaleById(row.BranchSaleID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
+        const isLocked = ['Received', 'Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.editingId = isLocked ? null : Number(d.BranchSaleID);
         this.fromBranchId = d.FromBranchID != null ? Number(d.FromBranchID) : null;
         this.toBranchId = d.ToBranchID != null ? Number(d.ToBranchID) : null;
         this.gstMode = (d.TaxType === 'Exempt' || Number(d.TaxAmount || 0) === 0) ? 'same' : 'different';
@@ -397,7 +401,7 @@ export class BranchSalesComponent implements OnInit {
     });
   }
 
-  closeForm(): void { this.showForm = false; this.viewOnly = false; this.selectedRowId = null; }
+  closeForm(): void { this.showForm = false; this.viewOnly = false; this.editingId = null; this.selectedRowId = null; }
   onPrint(): void { window.print(); }
 
   onSubmit(): void {
@@ -424,7 +428,7 @@ export class BranchSalesComponent implements OnInit {
     } else {
       payload.TaxType = 'GST';
     }
-    this.branchTrade.createSale(payload).subscribe({
+    (this.editingId ? this.branchTrade.updateSale(this.editingId, payload) : this.branchTrade.createSale(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Branch sale dispatched!';
         this.loading = false;

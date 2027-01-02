@@ -105,6 +105,7 @@ export class PurchaseInvoicesComponent implements OnInit {
   currentDocId: number | null = null;
   showForm = false;
   viewOnly = false;
+  editingId: number | null = null;
   loading = false;
   error = '';
   success = '';
@@ -169,6 +170,7 @@ export class PurchaseInvoicesComponent implements OnInit {
 
   startNew(): void {
     this.viewOnly = false;
+    this.editingId = null;
     this.currentDocId = null;
     this.header = emptyErpHeader({ RefType: 'Direct' });
     this.items = [emptyErpLine(this.godowns[0]?.GodownName || 'Main Godown')];
@@ -230,7 +232,9 @@ export class PurchaseInvoicesComponent implements OnInit {
     this.purchaseService.getById(row.PurchaseID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
+        const isLocked = ['Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.editingId = isLocked ? null : Number(d.PurchaseID);
         this.currentDocId = d.PurchaseID;
         this.header = mapHeaderFromApi(d, 'InvoiceNo', 'InvoiceDate', 'SupplierAccountID');
         this.header.RefType = d.RefType || 'Direct';
@@ -245,7 +249,7 @@ export class PurchaseInvoicesComponent implements OnInit {
 
   closeForm(): void {
     if (this.returnUrl) { this.router.navigateByUrl(this.returnUrl); return; }
-    this.showForm = false; this.viewOnly = false; this.selectedRowId = null;
+    this.showForm = false; this.viewOnly = false; this.editingId = null; this.selectedRowId = null;
   }
   onPrint(): void {
     if (this.currentDocId) window.open(`/api/print/purchase-invoice/${this.currentDocId}/pdf`, '_blank');
@@ -260,7 +264,7 @@ export class PurchaseInvoicesComponent implements OnInit {
     payload.RefType = this.header.RefType || (this.header.RefSecondNo ? 'Inward' : (this.header.RefOrderNo ? 'PO' : 'Direct'));
     payload.RefID = this.header.RefSecondID || this.header.RefOrderID || null;
     payload.RefNo = this.header.RefSecondNo || this.header.RefOrderNo || '';
-    this.purchaseService.create(payload).subscribe({
+    (this.editingId ? this.purchaseService.update(this.editingId, payload) : this.purchaseService.create(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Purchase invoice saved!';
         this.loading = false;

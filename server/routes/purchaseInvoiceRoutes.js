@@ -40,6 +40,17 @@ router.post('/', async (req, res) => {
     }
 });
 
+router.put('/:id', async (req, res) => {
+    try {
+        const data = await PurchaseInvoiceModel.update(Number(req.params.id), req.body);
+        if (!data) return res.status(404).json({ success: false, message: 'Purchase invoice not found' });
+        res.json({ success: true, data, message: 'Purchase invoice updated successfully!' });
+    } catch (err) {
+        const msg = err.code === '23505' ? 'Invoice number already exists' : err.message;
+        res.status(400).json({ success: false, message: msg });
+    }
+});
+
 router.delete('/:id', async (req, res) => {
     try {
         const ok = await PurchaseInvoiceModel.delete(req.params.id);

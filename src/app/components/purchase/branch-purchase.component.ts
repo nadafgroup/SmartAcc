@@ -218,6 +218,7 @@ export class BranchPurchaseComponent implements OnInit {
   showRefModal = false;
   loadingRef = false;
   viewOnly = false;
+  editingId: number | null = null;
   loading = false;
   error = '';
   success = '';
@@ -374,6 +375,7 @@ export class BranchPurchaseComponent implements OnInit {
 
   startNew(): void {
     this.viewOnly = false;
+    this.editingId = null;
     this.gstMode = 'same';
     this.header = emptyErpHeader({ Status: 'Received', PaymentMode: 'Transfer', TaxType: 'Exempt' });
     this.items = [emptyErpLine(this.godowns[0]?.GodownName || 'Main Godown')];
@@ -434,7 +436,9 @@ export class BranchPurchaseComponent implements OnInit {
     this.branchTrade.getPurchaseById(row.BranchPurchaseID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
+        const isLocked = ['Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.editingId = isLocked ? null : Number(d.BranchPurchaseID);
         this.fromBranchId = d.FromBranchID != null ? Number(d.FromBranchID) : null;
         this.toBranchId = d.ToBranchID != null ? Number(d.ToBranchID) : null;
         this.gstMode = (d.TaxType === 'Exempt' || Number(d.TaxAmount || 0) === 0) ? 'same' : 'different';
@@ -449,7 +453,7 @@ export class BranchPurchaseComponent implements OnInit {
     });
   }
 
-  closeForm(): void { this.showForm = false; this.viewOnly = false; this.selectedRowId = null; }
+  closeForm(): void { this.showForm = false; this.viewOnly = false; this.editingId = null; this.selectedRowId = null; }
   onPrint(): void { window.print(); }
 
   onSubmit(): void {
@@ -478,7 +482,7 @@ export class BranchPurchaseComponent implements OnInit {
       SourceBranchSaleItemID: this.items[idx]?.SourcePOItemID || null
     }));
 
-    this.branchTrade.createPurchase(payload).subscribe({
+    (this.editingId ? this.branchTrade.updatePurchase(this.editingId, payload) : this.branchTrade.createPurchase(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Branch purchase received!';
         this.loading = false;

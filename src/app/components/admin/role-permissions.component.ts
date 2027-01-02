@@ -2,6 +2,7 @@ import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SecurityService } from '../../services/security.service';
+import { PermissionService } from '../../services/permission.service';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -88,7 +89,7 @@ export class RolePermissionsComponent implements OnInit {
   error = '';
   success = '';
 
-  constructor(private sec: SecurityService) {}
+  constructor(private sec: SecurityService, private perm: PermissionService) {}
 
   ngOnInit(): void {
     this.sec.getRoles().subscribe({
@@ -129,6 +130,7 @@ export class RolePermissionsComponent implements OnInit {
     this.error = '';
     this.sec.savePermissions(this.selectedRoleId, this.permissions).subscribe({
       next: (r) => {
+        this.perm.refreshNow();
         this.success = r.message || 'Permissions saved!';
         this.saving = false;
         setTimeout(() => this.success = '', 3000);

@@ -36,6 +36,18 @@ router.post('/', async (req, res) => {
     }
 });
 
+router.put('/:id', async (req, res) => {
+    try {
+        const data = await FinanceNoteModel.update(Number(req.params.id), req.body);
+        if (!data) return res.status(404).json({ success: false, message: 'Note not found' });
+        const label = data.NoteType === 'DebitNote' ? 'Debit Note' : 'Credit Note';
+        res.json({ success: true, data, message: `${label} updated & balanced voucher re-posted!` });
+    } catch (err) {
+        const msg = err.code === '23505' ? 'Note number already exists' : err.message;
+        res.status(400).json({ success: false, message: msg });
+    }
+});
+
 router.delete('/:id', async (req, res) => {
     try {
         const ok = await FinanceNoteModel.delete(Number(req.params.id));

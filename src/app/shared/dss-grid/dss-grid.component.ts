@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { PermissionService } from '../../services/permission.service';
 
 export interface DssGridColumn {
   key: string;
@@ -45,11 +46,18 @@ export class DssGridComponent implements OnChanges {
   @Input() noticeText: string = '';
   @Input() pageSizeOptions: number[] = [10, 25, 50, 100];
   @Input() pageSize: number = 50;
+  @Input() permissionModule: string = '';
 
   @Output() addNew = new EventEmitter<void>();
   @Output() editRow = new EventEmitter<any>();
   @Output() deleteRow = new EventEmitter<any>();
   @Output() rowSelect = new EventEmitter<any>();
+
+  constructor(public perm: PermissionService) {}
+
+  get canAdd(): boolean { return this.perm.canAdd(this.permissionModule || null); }
+  get canEdit(): boolean { return this.perm.canEdit(this.permissionModule || null); }
+  get canDelete(): boolean { return this.perm.canDelete(this.permissionModule || null); }
 
   statusFilter: 'all' | 'active' | 'inactive' = 'all';
   globalSearch: string = '';

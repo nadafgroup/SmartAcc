@@ -99,8 +99,8 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
                         <span class="text-muted me-1">├─</span>
                         {{ a.AccountName }}
                         <small class="text-muted ms-1">({{ a.AccountCode }})</small>
-                        <button type="button" class="btn-link p-0 ms-1 text-muted" title="Open ledger in new tab (Multitask)" (click)="openLedgerNewTab(a, $event)">
-                          <i class="bi bi-box-arrow-up-right" style="font-size:0.72rem;"></i>
+                        <button type="button" class="btn-multitask" title="Open ledger in new tab (Multitask)" (click)="openLedgerNewTab(a, $event)">
+                          <i class="bi bi-box-arrow-up-right"></i>
                         </button>
                       </td>
                       <td class="text-end">{{ a.ClosingDebit | number:'1.2-2' }}</td>
@@ -151,8 +151,8 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
                     (dblclick)="openLedger(r)">
                   <td>
                     <strong>{{ r.AccountCode }}</strong>
-                    <button type="button" class="btn-link p-0 ms-1 text-muted" title="Open ledger in new tab" (click)="openLedgerNewTab(r, $event)">
-                      <i class="bi bi-box-arrow-up-right" style="font-size:0.72rem;"></i>
+                    <button type="button" class="btn-multitask" title="Open ledger in new tab" (click)="openLedgerNewTab(r, $event)">
+                      <i class="bi bi-box-arrow-up-right"></i>
                     </button>
                   </td>
                   <td>{{ r.AccountName }}</td>

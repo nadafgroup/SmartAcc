@@ -76,6 +76,7 @@ export class PurchaseOrderComponent implements OnInit {
   selectedRowId: number | null = null;
   showForm = false;
   viewOnly = false;
+  editingId: number | null = null;
   loading = false;
   error = '';
   success = '';
@@ -126,6 +127,7 @@ export class PurchaseOrderComponent implements OnInit {
 
   startNew(): void {
     this.viewOnly = false;
+    this.editingId = null;
     this.header = emptyErpHeader({ Status: 'Pending' });
     this.items = [emptyErpLine(this.godowns[0]?.GodownName || 'Main Godown')];
     this.charges = [];
@@ -139,7 +141,9 @@ export class PurchaseOrderComponent implements OnInit {
     this.purchaseCycle.getPOById(row.POID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
+        const isLocked = ['Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.editingId = isLocked ? null : Number(d.POID);
         this.header = mapHeaderFromApi(d, 'PONo', 'PODate', 'SupplierAccountID');
         this.items = (d.items || []).map((it: any) => mapLineFromApi(it, 'OrderedQty'));
         this.charges = mapChargesFromApi(d.charges || []);
@@ -150,7 +154,7 @@ export class PurchaseOrderComponent implements OnInit {
     });
   }
 
-  closeForm(): void { this.showForm = false; this.viewOnly = false; this.selectedRowId = null; }
+  closeForm(): void { this.showForm = false; this.viewOnly = false; this.editingId = null; this.selectedRowId = null; }
   onPrint(): void { window.print(); }
 
   onSubmit(): void {
@@ -158,7 +162,7 @@ export class PurchaseOrderComponent implements OnInit {
     this.loading = true;
     this.error = '';
     const payload = buildErpPayload(this.header, this.items, this.charges, 'PONo', 'PODate', 'SupplierAccountID', 'OrderedQty');
-    this.purchaseCycle.createPO(payload).subscribe({
+    (this.editingId ? this.purchaseCycle.updatePO(this.editingId, payload) : this.purchaseCycle.createPO(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Purchase order saved!';
         this.loading = false;

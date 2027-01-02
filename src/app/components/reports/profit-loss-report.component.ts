@@ -82,8 +82,8 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
                       (dblclick)="onRowDblClick(debitRows[i])">
                     <ng-container *ngIf="debitRows[i] as d">
                       <span [class.fw-bold]="d.isBalancing || d.isTrading" [class.text-success]="d.label === 'Net Profit'">{{ d.label }}</span>
-                      <button *ngIf="d.AccountID" type="button" class="btn-link p-0 ms-1 text-muted" title="Open ledger in new tab" (click)="openLedgerNewTab(d, $event)">
-                        <i class="bi bi-box-arrow-up-right" style="font-size:0.72rem;"></i>
+                      <button *ngIf="d.AccountID" type="button" class="btn-multitask" title="Open ledger in new tab" (click)="openLedgerNewTab(d, $event)">
+                        <i class="bi bi-box-arrow-up-right"></i>
                       </button>
                     </ng-container>
                   </td>
@@ -96,8 +96,8 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
                       (dblclick)="onRowDblClick(creditRows[i])">
                     <ng-container *ngIf="creditRows[i] as c">
                       <span [class.fw-bold]="c.isBalancing || c.isTrading" [class.text-danger]="c.label === 'Net Loss'">{{ c.label }}</span>
-                      <button *ngIf="c.AccountID" type="button" class="btn-link p-0 ms-1 text-muted" title="Open ledger in new tab" (click)="openLedgerNewTab(c, $event)">
-                        <i class="bi bi-box-arrow-up-right" style="font-size:0.72rem;"></i>
+                      <button *ngIf="c.AccountID" type="button" class="btn-multitask" title="Open ledger in new tab" (click)="openLedgerNewTab(c, $event)">
+                        <i class="bi bi-box-arrow-up-right"></i>
                       </button>
                     </ng-container>
                   </td>

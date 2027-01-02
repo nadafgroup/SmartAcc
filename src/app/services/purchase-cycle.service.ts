@@ -18,6 +18,7 @@ export class PurchaseCycleService {
     return this.http.get<any>('/api/purchase-orders/pending-items', { params });
   }
   createPO(data: any): Observable<any> { return this.http.post<any>('/api/purchase-orders', data); }
+  updatePO(id: number, data: any): Observable<any> { return this.http.put<any>(`/api/purchase-orders/${id}`, data); }
   deletePO(id: number): Observable<any> { return this.http.delete<any>(`/api/purchase-orders/${id}`); }
 
   // Purchase Inwards / GRN
@@ -30,6 +31,7 @@ export class PurchaseCycleService {
     return this.http.get<any>('/api/purchase-inwards/pending-items', { params });
   }
   createInward(data: any): Observable<any> { return this.http.post<any>('/api/purchase-inwards', data); }
+  updateInward(id: number, data: any): Observable<any> { return this.http.put<any>(`/api/purchase-inwards/${id}`, data); }
   deleteInward(id: number): Observable<any> { return this.http.delete<any>(`/api/purchase-inwards/${id}`); }
 
   // Purchase Returns / Debit Note
@@ -37,6 +39,7 @@ export class PurchaseCycleService {
   getReturnById(id: number): Observable<any> { return this.http.get<any>(`/api/purchase-returns/${id}`); }
   getNextReturnNo(): Observable<any> { return this.http.get<any>('/api/purchase-returns/next-no'); }
   createReturn(data: any): Observable<any> { return this.http.post<any>('/api/purchase-returns', data); }
+  updateReturn(id: number, data: any): Observable<any> { return this.http.put<any>(`/api/purchase-returns/${id}`, data); }
   deleteReturn(id: number): Observable<any> { return this.http.delete<any>(`/api/purchase-returns/${id}`); }
 
   // Other Purchases (Service / Asset / Expense Bills)
@@ -44,5 +47,6 @@ export class PurchaseCycleService {
   getOtherPurchaseById(id: number): Observable<any> { return this.http.get<any>(`/api/other-purchases/${id}`); }
   getNextOtherBillNo(): Observable<any> { return this.http.get<any>('/api/other-purchases/next-no'); }
   createOtherPurchase(data: any): Observable<any> { return this.http.post<any>('/api/other-purchases', data); }
+  updateOtherPurchase(id: number, data: any): Observable<any> { return this.http.put<any>(`/api/other-purchases/${id}`, data); }
   deleteOtherPurchase(id: number): Observable<any> { return this.http.delete<any>(`/api/other-purchases/${id}`); }
 }

@@ -6,6 +6,7 @@ import { AccountPickerComponent } from '../account-picker/account-picker.compone
 import { SearchSelectComponent } from '../search-select/search-select.component';
 import { GstConfigService } from '../../services/gst-config.service';
 import { WorkspaceContextService } from '../../services/workspace-context.service';
+import { PermissionService } from '../../services/permission.service';
 
 export interface ErpLineItem {
   ProductID?: number | string;
@@ -109,8 +110,17 @@ export class ErpTradeFormComponent implements OnInit, OnChanges {
 
   constructor(
     private gstConfigService: GstConfigService,
-    public workspaceCtx: WorkspaceContextService
+    public workspaceCtx: WorkspaceContextService,
+    public perm: PermissionService
   ) {}
+
+  get canModify(): boolean {
+    return this.perm.canAdd() || this.perm.canEdit();
+  }
+
+  get effectiveReadOnly(): boolean {
+    return this.viewOnly || !this.canModify;
+  }
 
   get activeScopeLabel(): string {
     return this.workspaceCtx.getScopeLabel();

@@ -30,6 +30,13 @@ function createPurchaseOrderRouter() {
             res.status(400).json({ success: false, message: err.code === '23505' ? 'PO number already exists' : err.message });
         }
     });
+    router.put('/:id', async (req, res) => {
+        try {
+            const data = await PurchaseCycleModel.updatePO(Number(req.params.id), req.body);
+            if (!data) return res.status(404).json({ success: false, message: 'Purchase order not found' });
+            res.json({ success: true, data, message: 'Purchase order updated successfully!' });
+        } catch (err) { res.status(400).json({ success: false, message: err.code === '23505' ? 'PO number already exists' : err.message }); }
+    });
     router.delete('/:id', async (req, res) => {
         try {
             const ok = await PurchaseCycleModel.deletePO(req.params.id);
@@ -69,6 +76,13 @@ function createPurchaseInwardRouter() {
             res.status(400).json({ success: false, message: err.code === '23505' ? 'Inward number already exists' : err.message });
         }
     });
+    router.put('/:id', async (req, res) => {
+        try {
+            const data = await PurchaseCycleModel.updateInward(Number(req.params.id), req.body);
+            if (!data) return res.status(404).json({ success: false, message: 'Inward GRN not found' });
+            res.json({ success: true, data, message: 'Inward GRN updated successfully!' });
+        } catch (err) { res.status(400).json({ success: false, message: err.code === '23505' ? 'Inward number already exists' : err.message }); }
+    });
     router.delete('/:id', async (req, res) => {
         try {
             const ok = await PurchaseCycleModel.deleteInward(req.params.id);
@@ -104,6 +118,13 @@ function createPurchaseReturnRouter() {
             res.status(400).json({ success: false, message: err.code === '23505' ? 'Return number already exists' : err.message });
         }
     });
+    router.put('/:id', async (req, res) => {
+        try {
+            const data = await PurchaseCycleModel.updateReturn(Number(req.params.id), req.body);
+            if (!data) return res.status(404).json({ success: false, message: 'Purchase return not found' });
+            res.json({ success: true, data, message: 'Purchase return updated successfully!' });
+        } catch (err) { res.status(400).json({ success: false, message: err.code === '23505' ? 'Return number already exists' : err.message }); }
+    });
     router.delete('/:id', async (req, res) => {
         try {
             const ok = await PurchaseCycleModel.deleteReturn(req.params.id);
@@ -138,6 +159,13 @@ function createOtherPurchaseRouter() {
         } catch (err) {
             res.status(400).json({ success: false, message: err.code === '23505' ? 'Bill number already exists' : err.message });
         }
+    });
+    router.put('/:id', async (req, res) => {
+        try {
+            const data = await PurchaseCycleModel.updateOtherPurchase(Number(req.params.id), req.body);
+            if (!data) return res.status(404).json({ success: false, message: 'Other purchase bill not found' });
+            res.json({ success: true, data, message: 'Other purchase bill updated successfully!' });
+        } catch (err) { res.status(400).json({ success: false, message: err.code === '23505' ? 'Bill number already exists' : err.message }); }
     });
     router.delete('/:id', async (req, res) => {
         try {

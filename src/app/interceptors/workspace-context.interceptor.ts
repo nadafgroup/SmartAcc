@@ -30,6 +30,19 @@ export const workspaceContextInterceptor: HttpInterceptorFn = (req, next) => {
     headers['X-Financial-Year-ID'] = String(fyId);
   }
 
+  // Attach auth bearer token so backend enforces live Add/Edit/Delete role permissions
+  const isPublicAuth = req.url.includes('/api/auth/login')
+    || req.url.includes('/api/auth/forgot-password')
+    || req.url.includes('/api/auth/reset-password');
+  if (!isPublicAuth) {
+    try {
+      const token = localStorage.getItem('auth_token');
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+    } catch {}
+  }
+
   if (Object.keys(headers).length === 0) {
     return next(req);
   }

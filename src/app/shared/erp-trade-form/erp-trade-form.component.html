@@ -2,11 +2,11 @@
   <!-- Signature Toolbar -->
   <app-dss-toolbar
     [title]="title"
-    [disableNew]="!viewOnly"
+    [disableNew]="!viewOnly || !perm.canAdd()"
     [showEdit]="false"
     [showAttach]="false"
     [saving]="saving"
-    [disableSave]="saving || viewOnly"
+    [disableSave]="saving || effectiveReadOnly"
     (newClick)="newClick.emit()"
     (saveClick)="onSave()"
     (undoClick)="undoClick.emit()"

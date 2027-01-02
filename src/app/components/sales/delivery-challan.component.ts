@@ -105,6 +105,7 @@ export class DeliveryChallanComponent implements OnInit {
   showSOModal = false;
   loadingPending = false;
   viewOnly = false;
+  editingId: number | null = null;
   loading = false;
   error = '';
   success = '';
@@ -157,6 +158,7 @@ export class DeliveryChallanComponent implements OnInit {
 
   startNew(): void {
     this.viewOnly = false;
+    this.editingId = null;
     this.header = emptyErpHeader({ Status: 'Pending' });
     this.items = [emptyErpLine(this.godowns[0]?.GodownName || 'Main Godown')];
     this.charges = [];
@@ -204,7 +206,9 @@ export class DeliveryChallanComponent implements OnInit {
     this.salesCycle.getChallanById(row.ChallanID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
+        const isLocked = ['Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.editingId = isLocked ? null : Number(d.ChallanID);
         this.header = mapHeaderFromApi(d, 'ChallanNo', 'ChallanDate', 'CustomerAccountID');
         this.items = (d.items || []).map((it: any) => mapLineFromApi(it, 'DeliveredQty'));
         this.charges = mapChargesFromApi(d.charges || []);
@@ -215,7 +219,7 @@ export class DeliveryChallanComponent implements OnInit {
     });
   }
 
-  closeForm(): void { this.showForm = false; this.viewOnly = false; this.selectedRowId = null; }
+  closeForm(): void { this.showForm = false; this.viewOnly = false; this.editingId = null; this.selectedRowId = null; }
   onPrint(): void { window.print(); }
 
   onSubmit(): void {
@@ -227,7 +231,7 @@ export class DeliveryChallanComponent implements OnInit {
     payload.RefSONo = this.header.RefOrderNo;
     payload.VehicleNo = this.header.DCNo;
     payload.LRNo = this.header.BillNo;
-    this.salesCycle.createChallan(payload).subscribe({
+    (this.editingId ? this.salesCycle.updateChallan(this.editingId, payload) : this.salesCycle.createChallan(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Delivery challan saved!';
         this.loading = false;

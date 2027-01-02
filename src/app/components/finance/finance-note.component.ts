@@ -683,8 +683,9 @@ export class FinanceNoteComponent implements OnInit {
     this.noteService.getById(row.NoteID).subscribe({
       next: (r) => {
         const d = r.data;
-        this.viewOnly = true;
-        this.currentNoteId = d.NoteID;
+        const isLocked = ['Completed', 'Closed', 'Converted', 'Cancelled'].includes(String(d.Status || '').trim());
+        this.viewOnly = isLocked;
+        this.currentNoteId = isLocked ? null : Number(d.NoteID);
         this.header = {
           ...this.emptyHeader(),
           ...d,
@@ -722,7 +723,7 @@ export class FinanceNoteComponent implements OnInit {
     this.loading = true;
     this.error = '';
     const payload = { ...this.header, NoteType: this.noteType, items: filled };
-    this.noteService.create(payload).subscribe({
+    (this.currentNoteId ? this.noteService.update(this.currentNoteId, payload) : this.noteService.create(payload)).subscribe({
       next: (r) => {
         this.success = r.message || 'Note saved!';
         this.loading = false;
@@ -747,6 +748,7 @@ export class FinanceNoteComponent implements OnInit {
     if (this.returnUrl) { this.router.navigateByUrl(this.returnUrl); return; }
     this.showForm = false;
     this.viewOnly = false;
+    this.currentNoteId = null;
     this.selectedRowId = null;
   }
 

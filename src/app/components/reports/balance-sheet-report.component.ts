@@ -89,8 +89,8 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
                           (dblclick)="openLedger(a)">
                         <td style="padding-left:34px;">
                           <span class="text-muted me-1">├─</span>{{ a.AccountName }}
-                          <button type="button" class="btn-link p-0 ms-1 text-muted" title="Open ledger in new tab" (click)="openLedgerNewTab(a, $event)">
-                            <i class="bi bi-box-arrow-up-right" style="font-size:0.7rem;"></i>
+                          <button type="button" class="btn-multitask" title="Open ledger in new tab" (click)="openLedgerNewTab(a, $event)">
+                            <i class="bi bi-box-arrow-up-right"></i>
                           </button>
                         </td>
                         <td class="text-end">{{ a.Amount | number:'1.2-2' }}</td>
@@ -105,8 +105,8 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
                       (dblclick)="openProfitLoss()">
                     <td>
                       <strong class="text-success">Net Profit</strong>
-                      <button type="button" class="btn-link p-0 ms-1 text-muted" title="Open P&L in new tab" (click)="openProfitLossNewTab($event)">
-                        <i class="bi bi-box-arrow-up-right" style="font-size:0.7rem;"></i>
+                      <button type="button" class="btn-multitask" title="Open P&L in new tab" (click)="openProfitLossNewTab($event)">
+                        <i class="bi bi-box-arrow-up-right"></i>
                       </button>
                     </td>
                     <td class="text-end fw-bold text-success">{{ data.netProfitOnly | number:'1.2-2' }}</td>
@@ -157,11 +157,11 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
                           (dblclick)="a.IsStock ? openStockSummary() : openLedger(a)">
                         <td style="padding-left:34px;">
                           <span class="text-muted me-1">├─</span>{{ a.AccountName }}
-                          <button *ngIf="a.AccountID" type="button" class="btn-link p-0 ms-1 text-muted" title="Open ledger in new tab" (click)="openLedgerNewTab(a, $event)">
-                            <i class="bi bi-box-arrow-up-right" style="font-size:0.7rem;"></i>
+                          <button *ngIf="a.AccountID" type="button" class="btn-multitask" title="Open ledger in new tab" (click)="openLedgerNewTab(a, $event)">
+                            <i class="bi bi-box-arrow-up-right"></i>
                           </button>
-                          <button *ngIf="a.IsStock" type="button" class="btn-link p-0 ms-1 text-muted" title="Open Stock Summary" (click)="openStockSummaryNewTab($event)">
-                            <i class="bi bi-box-arrow-up-right" style="font-size:0.7rem;"></i>
+                          <button *ngIf="a.IsStock" type="button" class="btn-multitask" title="Open Stock Summary" (click)="openStockSummaryNewTab($event)">
+                            <i class="bi bi-box-arrow-up-right"></i>
                           </button>
                         </td>
                         <td class="text-end">{{ a.Amount | number:'1.2-2' }}</td>
@@ -176,8 +176,8 @@ import { WorkspaceContextService } from '../../services/workspace-context.servic
                       (dblclick)="openProfitLoss()">
                     <td>
                       <strong class="text-danger">Net Loss</strong>
-                      <button type="button" class="btn-link p-0 ms-1 text-muted" title="Open P&L in new tab" (click)="openProfitLossNewTab($event)">
-                        <i class="bi bi-box-arrow-up-right" style="font-size:0.7rem;"></i>
+                      <button type="button" class="btn-multitask" title="Open P&L in new tab" (click)="openProfitLossNewTab($event)">
+                        <i class="bi bi-box-arrow-up-right"></i>
                       </button>
                     </td>
                     <td class="text-end fw-bold text-danger">{{ data.netLossOnly | number:'1.2-2' }}</td>

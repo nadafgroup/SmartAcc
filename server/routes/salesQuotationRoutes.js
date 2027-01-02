@@ -30,6 +30,14 @@ router.post('/', async (req, res) => {
     catch (err) { res.status(400).json({ success: false, message: err.code === '23505' ? 'Quotation number already exists' : err.message }); }
 });
 
+router.put('/:id', async (req, res) => {
+    try {
+        const data = await SalesQuotationModel.update(Number(req.params.id), req.body);
+        if (!data) return res.status(404).json({ success: false, message: 'Sales quotation not found' });
+        res.json({ success: true, data, message: 'Sales quotation updated successfully!' });
+    } catch (err) { res.status(400).json({ success: false, message: err.code === '23505' ? 'Quotation number already exists' : err.message }); }
+});
+
 router.delete('/:id', async (req, res) => {
     try {
         const ok = await SalesQuotationModel.delete(Number(req.params.id));

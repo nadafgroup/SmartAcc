@@ -26,6 +26,13 @@ function createBranchSalesRouter() {
         try { res.status(201).json({ success: true, data: await BranchTradeModel.createSale(req.body), message: 'Branch sale dispatched & stock updated!' }); }
         catch (err) { res.status(400).json({ success: false, message: err.code === '23505' ? 'Sale number already exists' : err.message }); }
     });
+    router.put('/:id', async (req, res) => {
+        try {
+            const data = await BranchTradeModel.updateSale(Number(req.params.id), req.body);
+            if (!data) return res.status(404).json({ success: false, message: 'Branch sale not found' });
+            res.json({ success: true, data, message: 'Branch sale updated & stock adjusted!' });
+        } catch (err) { res.status(400).json({ success: false, message: err.code === '23505' ? 'Sale number already exists' : err.message }); }
+    });
     router.delete('/:id', async (req, res) => {
         try {
             const ok = await BranchTradeModel.deleteSale(Number(req.params.id));
@@ -56,6 +63,13 @@ function createBranchPurchasesRouter() {
     router.post('/', async (req, res) => {
         try { res.status(201).json({ success: true, data: await BranchTradeModel.createPurchase(req.body), message: 'Branch purchase received & stock updated!' }); }
         catch (err) { res.status(400).json({ success: false, message: err.code === '23505' ? 'Purchase number already exists' : err.message }); }
+    });
+    router.put('/:id', async (req, res) => {
+        try {
+            const data = await BranchTradeModel.updatePurchase(Number(req.params.id), req.body);
+            if (!data) return res.status(404).json({ success: false, message: 'Branch purchase not found' });
+            res.json({ success: true, data, message: 'Branch purchase updated & stock adjusted!' });
+        } catch (err) { res.status(400).json({ success: false, message: err.code === '23505' ? 'Purchase number already exists' : err.message }); }
     });
     router.delete('/:id', async (req, res) => {
         try {
