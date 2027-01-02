@@ -16,15 +16,15 @@ import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.compon
       <div *ngIf="success" class="alert-modern alert-success"><i class="bi bi-check-circle-fill"></i> {{ success }}<button type="button" class="btn-close" (click)="success=''"></button></div>
 
       <app-dss-grid *ngIf="!showForm"
-        title="Main Account Groups (mst002)"
+        title="Main Account Groups"
         [rows]="rows"
         [columns]="gridColumns"
         idKey="MainGroupID"
         [loading]="loading"
         [selectedId]="selectedRowId"
         statusKey="IsActive"
-        noticeTitle="Linked to Primary Account Groups (mst001)"
-        noticeText="Every Main Group references a Primary Account Group from DssAgriMaster.dbo.mst001. Account Groups (mst003) link underneath these groups."
+        noticeTitle="Linked to Primary Account Groups"
+        noticeText="Every Main Group links under a Primary Account Group, and Account Groups link underneath these groups."
         (addNew)="startNew()"
         (editRow)="edit($event)"
         (deleteRow)="remove($event.MainGroupID)"
@@ -33,7 +33,7 @@ import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.compon
 
       <div *ngIf="showForm" class="dss-edit-page">
         <app-dss-toolbar
-          title="Main Account Group (mst002)"
+          title="Main Account Group"
           [disableNew]="!isEditMode"
           [showEdit]="false"
           [showAttach]="false"
@@ -57,7 +57,7 @@ import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.compon
                 <input class="form-control" [(ngModel)]="form.MainGroupName" placeholder="e.g., Sundry Debtors" />
               </div>
               <div class="col-md-3">
-                <label class="form-label">Primary Account Group (mst001) <span class="text-danger">*</span></label>
+                <label class="form-label">Primary Account Group <span class="text-danger">*</span></label>
                 <select class="form-select" [(ngModel)]="form.PrimaryGroupID">
                   <option [ngValue]="null">Select Primary Group</option>
                   <option *ngFor="let p of primaryGroups" [ngValue]="p.PrimaryGroupID">{{ p.PrimaryGroupName }}</option>
@@ -88,8 +88,8 @@ export class MainGroupsComponent implements OnInit {
 
   gridColumns: DssGridColumn[] = [
     { key: 'MainGroupCode', label: 'Code', width: '110px' },
-    { key: 'MainGroupName', label: 'Main Group Name (mst002)', width: '240px' },
-    { key: 'PrimaryGroupName', label: 'Primary Group (mst001)', width: '220px' },
+    { key: 'MainGroupName', label: 'Main Group Name', width: '240px' },
+    { key: 'PrimaryGroupName', label: 'Primary Group', width: '220px' },
     { key: 'NatureOfAccount', label: 'Nature', type: 'badge', width: '120px' },
     { key: 'SubGroupCount', label: 'Sub-Groups', width: '100px' },
     { key: 'SrNo', label: 'Sr. No', width: '80px' },

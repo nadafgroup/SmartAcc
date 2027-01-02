@@ -31,12 +31,12 @@ export class AccountGroupComponent implements OnInit {
       },
       {
           "key": "MainGroupName",
-          "label": "Main Group (mst002)",
+          "label": "Main Group",
           "width": "185px"
       },
       {
           "key": "PrimaryGroupName",
-          "label": "Primary Group (mst001)",
+          "label": "Primary Group",
           "width": "185px"
       },
       {

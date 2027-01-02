@@ -24,7 +24,7 @@ import { DssToolbarComponent } from '../../shared/dss-toolbar/dss-toolbar.compon
         [selectedId]="selectedId"
         statusKey="IsActive"
         noticeTitle="Standard Voucher Narrations"
-        noticeText="Reusable narration templates synced from DssAgriMaster (e.g., Being Cash Paid Against Purchases)."
+        noticeText="Reusable narration templates for vouchers (e.g., Being Cash Paid Against Purchases)."
         (addNew)="startNew()"
         (editRow)="edit($event)"
         (deleteRow)="remove($event.NarrationID)"

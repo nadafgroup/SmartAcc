@@ -50,7 +50,7 @@ import { SearchSelectComponent } from '../../shared/search-select/search-select.
         [selectedId]="selectedId"
         [showStatusFilter]="false"
         noticeTitle="Batch & Godown-Wise Opening Stock"
-        noticeText="Opening product balances imported from UNITED2526 (dbo.mst010_01) with Batch No., Mfg Date, Expiry, Cases, Qty, Rate, Amount & MRP."
+        noticeText="Opening product balances with Batch No., Mfg Date, Expiry, Cases, Qty, Rate, Amount & MRP."
         (addNew)="startNew()"
         (editRow)="edit($event)"
         (deleteRow)="remove($event.OpeningID)"
